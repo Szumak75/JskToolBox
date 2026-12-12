@@ -7,7 +7,7 @@ Python API to RouterBoard devices produced by MikroTik.
 [![Latest Version](https://img.shields.io/pypi/v/RouterOS-api.svg)](https://pypi.python.org/pypi/RouterOS-api/)
 [![Supported Python versions](https://img.shields.io/pypi/pyversions/RouterOS-api.svg)](https://pypi.python.org/pypi/RouterOS-api/)
 [![Wheel Status](https://img.shields.io/pypi/wheel/RouterOS-api.svg)](https://pypi.python.org/pypi/RouterOS-api/)
-[![License](https://img.shields.io/pypi/l/RouterOS-api.svg)](https://github.com/socialwifi/RouterOS-api/blob/master/LICENSE)
+[![License](https://img.shields.io/pypi/l/RouterOS-api.svg)](https://github.com/socialwifi/RouterOS-api/blob/1.3.0/LICENSE)
 
 ## Welcome to RouterOs Api
 
@@ -66,8 +66,8 @@ If we want to use SSL, we can simply specify `use_ssl` as `True`:
 connection = routeros_api.RouterOsApiPool('<IP>', username='admin', password='', use_ssl=True)
 ```
 
-This will automatically verify SSL certificate and hostname. 
-The most flexible way to modify SSL parameters is to provide an SSL Context object using the 
+This will automatically verify SSL certificate and hostname.
+The most flexible way to modify SSL parameters is to provide an SSL Context object using the
 `ssl_context` parameter, but for typical use-cases with self-signed certificates, the shorthand options of
  `ssl_verify` and `ssl_verify_hostname` are provided.
 
@@ -86,9 +86,9 @@ connection = routeros_api.RouterOsApiPool(
 
 #### Login for RouterOS v6.43 onwards
 
-RouterOS Versions v6.43 onwards now use a different login method. 
-The disadvantage is that it passes the password in plain text. 
-For security we only attempt the plaintext login if requested using the `plaintext_login` parameter. 
+RouterOS Versions v6.43 onwards now use a different login method.
+The disadvantage is that it passes the password in plain text.
+For security we only attempt the plaintext login if requested using the `plaintext_login` parameter.
 It is highly recommended only to use this option with SSL enabled.
 
 ```python
@@ -136,7 +136,7 @@ list.add(attribute="vale", attribute_n="value")
 
 **NOTE**: Atributes with `-`, like `max-limit` use underscore `_`: `max_limit`
 
-#### Example:
+#### Example
 
 ```python
 list_queues.add(name="001", max_limit="512k/4M", target="192.168.10.1/32")
@@ -148,43 +148,43 @@ list_queues.add(name="001", max_limit="512k/4M", target="192.168.10.1/32")
 list.set(id, attributes)
 ```
 
-#### Example:
+#### Example
 
 ```python
 list_queues.set(id="*2", name="jhon")
 ```
 
-### Get element:
+### Get element
 
 ```python
 list.get(attribute=value)
 ```
 
-#### Example:
+#### Example
 
 ```python
 list_queues.get(name="jhon")
 ```
 
-### Remove element:
+### Remove element
 
 ```python
 list.remove(id)
 ```
 
-#### Example:
+#### Example
 
 ```python
 list_queues.remove(id="*2")
 ```
 
-### Close conection:
+### Close conection
 
 ```python
 connection.disconnect()
 ```
 
-#### Other Example:
+#### Other Example
 
 ```python
 list_address =  api.get_resource('/ip/firewall/address-list')

@@ -1,11 +1,12 @@
 ## About
+
 Python implementation of Mikrotik RouterOS [API](https://wiki.mikrotik.com/wiki/Manual:API) protocol.
 This lib currently provides some helpers for communication with RouterOS, so it's not complete "api framework".
 
 ### Usage
 
 Example with login process and sending commands for receiving list of interfaces
-can be found [here](https://github.com/mrin/miktapi/blob/master/examples/simple_interface_print.py).
+can be found [here](https://github.com/mrin/miktapi/blob/1.3.0/examples/simple_interface_print.py).
 
 Lib helpers:
 
