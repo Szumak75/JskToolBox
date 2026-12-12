@@ -25,6 +25,16 @@ Allowed types:
 
 ## [Unreleased]
 
+## [1.2.13]
+
+### Chore
+
+- `chore: bump version to 1.2.13`
+
+### Refactor
+
+- `refactor: improve vertical scrolling in tktool frames, refresh scroll regions from canvas bounds, reset the viewport when overflow disappears, and suppress wheel scrolling without vertical overflow`
+
 ## [1.2.12]
 
 ### Chore

@@ -619,9 +619,7 @@ class _VerticalScrolledMixin(BData):
 
     def _update_scrollregion(self) -> None:
         """Refresh the scrollregion and reset the view when content fits."""
-        bbox: Optional[Tuple[int, int, int, int]] = self._canvas.bbox(
-            self._interior_id
-        )
+        bbox: Optional[Tuple[int, int, int, int]] = self._canvas.bbox(self._interior_id)
         self._canvas.config(scrollregion=bbox or (0, 0, 0, 0))
         if not self._has_vertical_overflow():
             self._canvas.yview_moveto(0)
@@ -632,13 +630,8 @@ class _VerticalScrolledMixin(BData):
         ### Returns:
         bool - True when vertical scrolling can move through hidden content.
         """
-        bbox: Optional[Tuple[int, int, int, int]] = self._canvas.bbox(
-            self._interior_id
-        )
-        return (
-            bbox is not None
-            and bbox[3] - bbox[1] > self._canvas.winfo_height()
-        )
+        bbox: Optional[Tuple[int, int, int, int]] = self._canvas.bbox(self._interior_id)
+        return bbox is not None and bbox[3] - bbox[1] > self._canvas.winfo_height()
 
 
 class VerticalScrolledTkFrame(tk.Frame, TkBase, _VerticalScrolledMixin):
