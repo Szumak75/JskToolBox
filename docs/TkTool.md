@@ -234,7 +234,9 @@ Creates a scrollable container using a Tk canvas, vertical scrollbar, and an `in
 
 - **Key Members:**
   - `interior` property: Returns the frame used to arrange child widgets.
-  - Mouse wheel handlers: Ensure consistent scrolling across platforms.
+  - Widget-scoped mouse wheel handling: Scrolls only while the pointer is in this frame or one of its descendants.
+  - Linux and modern mouse wheel events: Supports `<4>`, `<5>`, and `<MouseWheel>` event sequences.
+  - Dynamic child binding: Newly added descendants are added to the frame's mouse wheel binding tag after layout changes.
 
 **Usage Example:**
 

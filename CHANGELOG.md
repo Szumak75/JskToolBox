@@ -25,6 +25,14 @@ Allowed types:
 
 ## [Unreleased]
 
+### Features
+
+- `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
+
+### Test
+
+- `test: cover mouse-wheel binding propagation and scroll-event handling for vertical scrolled frames`
+
 ## [1.2.13]
 
 ### Chore
