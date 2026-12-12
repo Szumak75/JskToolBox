@@ -1,7 +1,7 @@
 # Configuration file for the Sphinx documentation builder.
 #
 # For the full list of built-in configuration values, see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
+# https://www.sphinx-doc.org/en/1.2.13/usage/configuration.html
 
 import os
 import sys
@@ -16,7 +16,7 @@ except ImportError:
     sphinx_rtd_theme = None
 
 # -- Project information -----------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
+# https://www.sphinx-doc.org/en/1.2.13/usage/configuration.html#project-information
 
 project = "JskToolBox"
 copyright = "2025, Jacek 'Szumak' Kotlarski"
@@ -25,7 +25,7 @@ release = "1.2.dev"
 version = "1.2.dev"
 
 # -- General configuration ---------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
+# https://www.sphinx-doc.org/en/1.2.13/usage/configuration.html#general-configuration
 
 extensions = [
     "sphinx.ext.autodoc",
@@ -79,7 +79,7 @@ exclude_patterns = []
 language = "en"
 
 # -- Options for HTML output -------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
+# https://www.sphinx-doc.org/en/1.2.13/usage/configuration.html#options-for-html-output
 
 html_theme = "sphinx_rtd_theme"
 html_static_path = ["_static"]
