@@ -91,6 +91,41 @@ class TestTkToolWidgets(unittest.TestCase):
         self.assertIsInstance(widget.interior, ttk.Frame)
         widget.destroy()
 
+    def test_vertical_scrolled_mousewheel_binding_tag_reaches_children(self) -> None:
+        """Add the frame binding tag to interior descendants for wheel events."""
+        for frame_type in (VerticalScrolledTkFrame, VerticalScrolledTtkFrame):
+            with self.subTest(frame_type=frame_type.__name__):
+                widget = frame_type(self.root)
+                child = tk.Label(widget.interior, text="child")
+                child.pack()
+                self.root.update_idletasks()
+                widget._refresh_mousewheel_binding_tags()
+                binding_tags = child.bindtags()
+                self.assertTrue(
+                    any(
+                        tag.startswith("VerticalScrolledFrame_") for tag in binding_tags
+                    )
+                )
+                child.destroy()
+                widget.destroy()
+
+    def test_vertical_scrolled_mousewheel_scrolls_and_breaks_event(self) -> None:
+        """Scroll for Linux and modern wheel events, then stop propagation."""
+        widget = VerticalScrolledTkFrame(self.root)
+        event = mock.Mock(num=4, delta=0)
+        with mock.patch.object(
+            widget, "_update_scrollregion"
+        ) as update, mock.patch.object(
+            widget, "_has_vertical_overflow", return_value=True
+        ), mock.patch.object(
+            widget._canvas, "yview_scroll"
+        ) as yview_scroll:
+            result = widget._on_mousewheel(event)
+        update.assert_called_once_with()
+        yview_scroll.assert_called_once_with(-1, "units")
+        self.assertEqual(result, "break")
+        widget.destroy()
+
     def test_create_tooltip_creation_with_string(self) -> None:
         """Create tooltip manager bound to a Tk widget."""
         anchor = tk.Label(self.root, text="anchor")
