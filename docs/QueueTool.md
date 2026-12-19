@@ -120,6 +120,21 @@ workers. Applications may provide structurally compatible queue
 implementations without inheriting from `MessageQueue`. `Handler` defines the
 callable contract for typed application handlers.
 
+Workers may optionally enforce message types at runtime:
+
+```python
+worker = GreetingWorker(queue, message_type=Greeting)
+```
+
+An envelope containing another message type is rejected before the handler is
+called and is reported through the worker observation path.
+
+`ReplyChannel.wait()` cancels a request after a timeout. Replies published
+after cancellation are discarded, preventing late results from accumulating
+in the channel. Broadcast publication attempts every matching subscriber; if
+one or more deliveries fail, `BroadcastDeliveryError` reports the failed
+endpoints while successful subscribers retain their messages.
+
 ## Consumer Integration
 
 Consuming projects should provide an adapter around `Dispatcher`,

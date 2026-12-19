@@ -51,6 +51,7 @@ Allowed types:
 
 - `fix: validate QueueTool integration boundaries with direct, shared, and request-reply scenarios`
 - `fix: route QueueTool observer diagnostics through an externally supplied sink`
+- `fix: harden QueueTool shutdown, type validation, broadcast delivery, and late replies`
 
 ### Fixes
 

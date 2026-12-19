@@ -9,6 +9,7 @@ Purpose: Export QueueTool's public message, queue, routing and worker APIs.
 from .dispatcher import Dispatcher, Subscription
 from .envelopes import Envelope
 from .errors import (
+    BroadcastDeliveryError,
     EndpointNotFoundError,
     HandlerError,
     MessageRejectedError,
@@ -28,7 +29,7 @@ from .workers import MessageWorker
 
 __all__ = [
     "Dispatcher",
-    "DiagnosticSink",
+    "BroadcastDeliveryError",
     "DiagnosticSink",
     "EndpointNotFoundError",
     "Envelope",

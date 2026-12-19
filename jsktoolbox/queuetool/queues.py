@@ -143,17 +143,34 @@ class MessageQueue(BData, Generic[T]):
         ### Raises:
         * QueueClosedError: When closed and no pending item remains.
         """
-        try:
-            return self._queue.get(timeout=timeout)
-        except Empty as error:
-            if self.closed:
-                raise Raise.error(
-                    "Queue is closed",
-                    QueueClosedError,
-                    self._c_name,
-                    currentframe(),
-                ) from error
-            raise
+        if timeout is not None and timeout < 0:
+            raise Raise.error(
+                "timeout must not be negative",
+                ValueError,
+                self._c_name,
+                currentframe(),
+            )
+        deadline: Optional[float] = None if timeout is None else monotonic() + timeout
+        while True:
+            try:
+                return self._queue.get_nowait()
+            except Empty as error:
+                if self.closed:
+                    raise Raise.error(
+                        "Queue is closed",
+                        QueueClosedError,
+                        self._c_name,
+                        currentframe(),
+                    ) from error
+                if timeout == 0:
+                    raise
+                if deadline is not None:
+                    remaining = deadline - monotonic()
+                    if remaining <= 0:
+                        raise
+                    sleep(min(remaining, 0.05))
+                else:
+                    sleep(0.05)
 
     def join(self) -> None:
         """Wait until every accepted item has been marked done.

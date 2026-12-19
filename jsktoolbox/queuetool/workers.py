@@ -15,7 +15,7 @@ from ..attribtool import ReadOnlyClass
 from ..basetool import ThBaseObject
 from ..raisetool import Raise
 from .envelopes import Envelope
-from .errors import QueueClosedError, WorkerStateError
+from .errors import MessageRejectedError, QueueClosedError, WorkerStateError
 from .lifecycle import ShutdownPolicy
 from .observers import Observation, ObservationKind, Observer
 from .protocols import DiagnosticSink, MessageQueueProtocol
@@ -38,6 +38,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
 
         # #[CONSTANTS]##########################################################
         DIAGNOSTIC_SINK: str = "__diagnostic_sink__"
+        MESSAGE_TYPE: str = "__message_type__"
         OBSERVER: str = "__observer__"
         QUEUE: str = "__queue__"
         SHUTDOWN_POLICY: str = "__shutdown_policy__"
@@ -50,6 +51,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         shutdown_policy: ShutdownPolicy = ShutdownPolicy.DRAIN,
         observer: Observer | None = None,
         diagnostic_sink: DiagnosticSink | None = None,
+        message_type: type[M] | tuple[type[M], ...] | None = None,
     ) -> None:
         """Initialise a worker.
 
@@ -59,6 +61,8 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         * observer: Observer | None - Optional processing observer.
         * diagnostic_sink: DiagnosticSink | None - Optional external
           diagnostic callback.
+        * message_type: type[M] | tuple[type[M], ...] | None - Runtime type
+          restriction for accepted messages.
         """
         Thread.__init__(self)
         if not isinstance(queue, MessageQueueProtocol):
@@ -73,6 +77,13 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         ):
             raise Raise.error(
                 "Worker diagnostic sink does not implement DiagnosticSink",
+                TypeError,
+                self._c_name,
+                currentframe(),
+            )
+        if message_type is not None and not self._valid_message_type(message_type):
+            raise Raise.error(
+                "Worker message_type must contain only class objects",
                 TypeError,
                 self._c_name,
                 currentframe(),
@@ -98,6 +109,11 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             set_default_type=Optional[DiagnosticSink],
         )
         self._set_data(
+            key=self.__Keys.MESSAGE_TYPE,
+            value=message_type,
+            set_default_type=None,
+        )
+        self._set_data(
             key=self.__Keys.STOP_REQUESTED,
             value=Event(),
             set_default_type=Event,
@@ -121,6 +137,15 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         Optional[DiagnosticSink] - Callback receiving observer failures.
         """
         return self._get_data(key=self.__Keys.DIAGNOSTIC_SINK)
+
+    @property
+    def _message_type(self) -> type[M] | tuple[type[M], ...] | None:
+        """Return the runtime message type restriction.
+
+        ### Returns:
+        type[M] | tuple[type[M], ...] | None - Accepted message type(s).
+        """
+        return self._get_data(key=self.__Keys.MESSAGE_TYPE)
 
     @property
     def _queue(self) -> MessageQueueProtocol[Envelope[M]]:
@@ -241,6 +266,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             except QueueClosedError:
                 return
             try:
+                self._validate_message_type(envelope.message)
                 self._observe(
                     Observation(
                         ObservationKind.STARTED,
@@ -258,7 +284,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
                         correlation_id=envelope.correlation_id,
                     )
                 )
-            except BaseException as error:
+            except Exception as error:
                 if envelope.reply_to is not None:
                     envelope.reply_to.fail(error)
                 self._observe(
@@ -318,6 +344,45 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
                         )
                     except Exception:
                         pass
+
+    def _validate_message_type(self, message: M) -> None:
+        """Reject a message outside the worker's declared runtime type.
+
+        ### Arguments:
+        * message: M - Message received from the worker queue.
+
+        ### Raises:
+        * MessageRejectedError: If the message does not match the declaration.
+        """
+        expected_type = self._message_type
+        if expected_type is not None and not isinstance(message, expected_type):
+            raise Raise.error(
+                f"Worker received unsupported message type: {type(message)}",
+                MessageRejectedError,
+                self._c_name,
+                currentframe(),
+            )
+
+    # #[STATIC/CLASS METHODS]###################################################
+    @staticmethod
+    def _valid_message_type(
+        message_type: type[M] | tuple[type[M], ...],
+    ) -> bool:
+        """Check whether a runtime message type declaration is valid.
+
+        ### Arguments:
+        * message_type: type[M] | tuple[type[M], ...] - Declaration to check.
+
+        ### Returns:
+        bool - ``True`` when all declared values are classes.
+        """
+        if isinstance(message_type, type):
+            return True
+        return (
+            isinstance(message_type, tuple)
+            and len(message_type) > 0
+            and all(isinstance(item, type) for item in message_type)
+        )
 
 
 # #[EOF]########################################################################

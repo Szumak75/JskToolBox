@@ -9,7 +9,7 @@ Purpose: Route validated messages to direct endpoints and subscriptions.
 from dataclasses import dataclass, field
 from inspect import currentframe
 from threading import Lock
-from typing import Any, Dict, List, Optional, Type
+from typing import Dict, List, Optional, Type, TypeVar
 from uuid import UUID, uuid4
 
 from ..attribtool import ReadOnlyClass
@@ -17,6 +17,7 @@ from ..basetool import BData
 from ..raisetool import Raise
 from .envelopes import Envelope
 from .errors import (
+    BroadcastDeliveryError,
     EndpointNotFoundError,
     MessageRejectedError,
     QueueClosedError,
@@ -27,6 +28,7 @@ from .protocols import DiagnosticSink, MessageQueueProtocol
 from .request_reply import ReplyChannel
 
 EnvelopeQueue = MessageQueueProtocol[Envelope[Message]]
+R = TypeVar("R")
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,13 +220,17 @@ class Dispatcher(BData):
             subscriptions: tuple[Subscription, ...] = tuple(  # noqa: E501
                 self._subscriptions
             )
-        try:
-            for subscription in subscriptions:
-                if isinstance(message, subscription.message_type):
+        failures: list[tuple[str, BaseException]] = []
+        for subscription in subscriptions:
+            if isinstance(message, subscription.message_type):
+                try:
                     self._queue_for(subscription.endpoint).put(envelope)
-        except Exception as error:
+                except Exception as error:
+                    failures.append((subscription.endpoint, error))
+        if failures:
+            error = BroadcastDeliveryError(failures)
             self._observe(Observation(ObservationKind.REJECTED, message, error))
-            raise
+            raise error
         self._observe(Observation(ObservationKind.PUBLISHED, message))
 
     def register(self, endpoint: str, queue: EnvelopeQueue) -> None:
@@ -239,7 +245,7 @@ class Dispatcher(BData):
 
     def request(
         self, endpoint: str, message: Message, timeout: float | None = None
-    ) -> Any:
+    ) -> R:
         """Send a message and wait for the handler result.
 
         A fresh correlation identifier is generated for every request and is
@@ -252,10 +258,10 @@ class Dispatcher(BData):
         * timeout: float | None - Maximum wait in seconds.
 
         ### Returns:
-        Any - Value returned by the endpoint handler.
+        R - Value returned by the endpoint handler.
         """
         correlation_id = uuid4()
-        channel: ReplyChannel[Any] = ReplyChannel(correlation_id)
+        channel: ReplyChannel[R] = ReplyChannel(correlation_id)
         self._send_envelope(
             endpoint,
             Envelope(

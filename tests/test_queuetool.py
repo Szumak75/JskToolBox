@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from jsktoolbox.queuetool import (
+    BroadcastDeliveryError,
     Dispatcher,
     Envelope,
     Message,
@@ -66,6 +67,24 @@ def test_queue_preserves_fifo_and_rejects_after_close() -> None:
     queue.join()
 
 
+def test_queue_close_releases_blocked_consumer() -> None:
+    queue: MessageQueue[int] = MessageQueue()
+    released = Event()
+
+    def consume() -> None:
+        with pytest.raises(QueueClosedError):
+            queue.get()
+        released.set()
+
+    consumer = Thread(target=consume)
+    consumer.start()
+    queue.close()
+
+    assert released.wait(1)
+    consumer.join(1)
+    assert not consumer.is_alive()
+
+
 def test_queue_rejects_unregistered_instance_attributes() -> None:
     queue: MessageQueue[int] = MessageQueue()
 
@@ -109,6 +128,23 @@ def test_dispatcher_sends_and_publishes_by_message_type() -> None:
     assert direct.get().message is message
     assert first.get().message is message
     assert second.get().message is message
+
+
+def test_dispatcher_attempts_all_broadcast_subscribers() -> None:
+    dispatcher = Dispatcher()
+    rejected: MessageQueue[Envelope[Message]] = MessageQueue()
+    accepted: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("rejected", rejected)
+    dispatcher.register("accepted", accepted)
+    dispatcher.subscribe(Greeting, "rejected")
+    dispatcher.subscribe(Greeting, "accepted")
+    rejected.close()
+
+    with pytest.raises(BroadcastDeliveryError) as error:
+        dispatcher.publish(Greeting("hello"))
+
+    assert len(error.value.failures) == 1
+    assert accepted.get().message.text == "hello"
 
 
 def test_dispatcher_reports_missing_and_closed_endpoints() -> None:
@@ -279,6 +315,28 @@ def test_observer_failure_does_not_stop_worker() -> None:
     assert not worker.is_alive()
 
 
+def test_worker_rejects_message_outside_declared_type() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+
+    class OtherMessage(Message):
+        pass
+
+    class Worker(MessageWorker[Greeting]):
+        def __init__(self) -> None:
+            super().__init__(queue, message_type=Greeting)
+
+        def handle(self, message: Greeting) -> None:
+            raise AssertionError("Unexpected message reached handler")
+
+    worker = Worker()
+    worker.start()
+    queue.put(Envelope(OtherMessage()))
+    worker.request_stop()
+    worker.join(1)
+
+    assert not worker.is_alive()
+
+
 def test_dispatcher_reports_observer_failure_to_external_sink() -> None:
     diagnostics: list[str] = []
 
@@ -407,6 +465,19 @@ def test_request_reply_reports_handler_failure() -> None:
         dispatcher.request("worker", Greeting("failure"), timeout=1)
     worker.request_stop()
     worker.join(1)
+
+
+def test_reply_channel_discards_late_reply_after_timeout() -> None:
+    channel: ReplyChannel[str] = ReplyChannel()
+
+    with pytest.raises(RequestTimeoutError):
+        channel.wait(timeout=0)
+
+    channel.reply("late")
+
+    with pytest.raises(RequestTimeoutError):
+        channel.wait(timeout=0)
+    assert channel.cancelled
 
 
 def test_reply_channel_times_out_explicitly() -> None:

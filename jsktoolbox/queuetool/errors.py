@@ -39,6 +39,29 @@ class MessageRejectedError(QueueToolError):
     # #[CONSTRUCTOR]############################################################
 
 
+class BroadcastDeliveryError(MessageRejectedError):
+    """Report partial failure while publishing to multiple subscribers.
+
+    The ``failures`` attribute contains the endpoint and original exception
+    for every subscription that could not accept the published envelope.
+    """
+
+    # #[CONSTRUCTOR]############################################################
+    failures: list[tuple[str, BaseException]] = []
+
+    def __init__(self, failures: list[tuple[str, BaseException]]) -> None:
+        """Initialise a broadcast delivery failure.
+
+        ### Arguments:
+        * failures: list[tuple[str, BaseException]] - Failed endpoint
+          deliveries.
+        """
+        self.failures = failures
+        super().__init__(
+            f"Broadcast delivery failed for {len(failures)} subscription(s)"
+        )
+
+
 class RequestTimeoutError(QueueToolError, TimeoutError):
     """Report that a request reply was not received before its timeout."""
 

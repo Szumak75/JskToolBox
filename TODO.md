@@ -229,3 +229,17 @@ Zadania:
 - [ ] Porównać kolejność, utratę komunikatów, routing poziomów i zamykanie.
 - [ ] Migrować konsumentów stopniowo, zaczynając od jednego klienta loggera.
 - [ ] Usunąć kod zgodności dopiero po przejściu wszystkich testów integracyjnych.
+
+## QueueTool core hardening
+
+- [x] Dodać runtime’ową kontrolę typu wiadomości workera.
+- [x] Dodać typowany wynik request-reply w API dispatchera.
+- [x] Anulować kanał reply po timeoutcie i odrzucać spóźnione odpowiedzi.
+- [x] Zagwarantować próbę dostarczenia broadcastu do wszystkich odbiorców.
+- [x] Raportować częściową porażkę broadcastu przez `BroadcastDeliveryError`.
+- [x] Wybudzać oczekujących konsumentów po zamknięciu kolejki.
+- [x] Nie konwertować `KeyboardInterrupt` i `SystemExit` na zwykłe błędy
+      workera.
+- [ ] Doprecyzować i rozdzielić semantykę `REJECT_AND_DRAIN`.
+- [ ] Dodać uniwersalny `CancellationToken` oraz obiekt `Deadline`.
+- [ ] Dodać generyczny kontrakt cyklu życia komponentów.
