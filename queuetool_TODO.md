@@ -32,6 +32,8 @@ The following universal library work has been completed:
   rollback, shared join deadlines and aggregated failures.
 - [x] Generic closeable-resource protocol with explicit close-and-drain
   completion implemented by `MessageQueue`.
+- [x] Periodic task primitive with monotonic fixed-delay/fixed-rate scheduling,
+  cancellation, exception policy and completion notification.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -359,7 +361,7 @@ may need a final drain or join operation. The protocol should distinguish:
 QueueTool can implement this protocol, but the protocol itself should remain
 available to unrelated resources.
 
-### [ ] Provide a periodic task or polling-loop primitive
+### [x] Provide a periodic task or polling-loop primitive
 
 Add a generic, thread-based periodic execution helper with:
 

@@ -176,6 +176,13 @@ These primitives do not start threads, close queues, or impose application
 shutdown policy. Consumers compose them with their own lifecycle and resource
 management.
 
+## Periodic Tasks
+
+`PeriodicTask` runs a callback on a dedicated thread using the monotonic clock.
+It supports fixed-delay and fixed-rate scheduling, an initial delay,
+`CancellationToken` cancellation, callback exception policies, and
+`wait_completed()` notification. It contains no GUI event-loop behavior.
+
 ## Lifecycle Contract
 
 `LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`

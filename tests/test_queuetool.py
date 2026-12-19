@@ -26,6 +26,9 @@ from jsktoolbox.queuetool import (
     MessageRejectedError,
     Observation,
     ObservationKind,
+    PeriodicExceptionPolicy,
+    PeriodicMode,
+    PeriodicTask,
     ShutdownPolicy,
     RequestTimeoutError,
     ReplyChannel,
@@ -112,6 +115,72 @@ def test_queue_wait_closed_rejects_negative_timeout() -> None:
 
     with pytest.raises(ValueError):
         queue.wait_closed(timeout=-1)
+
+
+def test_periodic_task_runs_until_cancelled_and_notifies_completion() -> None:
+    calls: list[int] = []
+    completed = Event()
+
+    def callback() -> None:
+        calls.append(len(calls))
+        if len(calls) >= 3:
+            completed.set()
+
+    task = PeriodicTask(callback, interval=0.001)
+    task.start()
+
+    assert completed.wait(1)
+    task.request_stop()
+    assert task.wait_completed(1)
+    task.join(1)
+
+    assert len(calls) >= 3
+    assert task.state is LifecycleState.STOPPED
+
+
+def test_periodic_task_reports_and_stops_after_callback_failure() -> None:
+    errors: list[BaseException] = []
+
+    def callback() -> None:
+        raise RuntimeError("callback failure")
+
+    task = PeriodicTask(
+        callback,
+        interval=0.001,
+        exception_policy=PeriodicExceptionPolicy.STOP,
+        error_sink=errors.append,
+    )
+    task.start()
+
+    assert task.wait_completed(1)
+    task.join(1)
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], RuntimeError)
+    assert task.state is LifecycleState.STOPPED
+
+
+def test_periodic_task_supports_fixed_rate_and_validation() -> None:
+    token = CancellationToken()
+    calls: list[int] = []
+    task = PeriodicTask(
+        lambda: calls.append(1),
+        interval=0.001,
+        mode=PeriodicMode.FIXED_RATE,
+        initial_delay=0.001,
+        cancellation_token=token,
+    )
+    task.start()
+    assert token.wait(1) is False
+    token.cancel("test")
+    assert task.wait_completed(1)
+    task.join(1)
+
+    assert calls
+    with pytest.raises(ValueError):
+        PeriodicTask(lambda: None, interval=0)
+    with pytest.raises(ValueError):
+        PeriodicTask(lambda: None, interval=1, initial_delay=-1)
 
 
 def test_queue_rejects_unregistered_instance_attributes() -> None:

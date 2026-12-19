@@ -35,6 +35,11 @@ from .protocols import (
     Handler,
     MessageQueueProtocol,
 )
+from .periodic import (
+    PeriodicExceptionPolicy,
+    PeriodicMode,
+    PeriodicTask,
+)
 from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
 from .workers import MessageWorker
@@ -62,6 +67,9 @@ __all__ = [
     "Observation",
     "ObservationKind",
     "Observer",
+    "PeriodicExceptionPolicy",
+    "PeriodicMode",
+    "PeriodicTask",
     "QueueClosedError",
     "QueueFullError",
     "QueueToolError",
