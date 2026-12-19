@@ -267,6 +267,19 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             )
         self._stop_requested.set()
         self._queue.close()
+        if self._shutdown_policy is ShutdownPolicy.REJECT_AND_DRAIN:
+            self._observe(
+                Observation(
+                    ObservationKind.REJECTED,
+                    None,
+                    Raise.error(
+                        "Worker is rejecting new messages while draining",
+                        QueueClosedError,
+                        self._c_name,
+                        currentframe(),
+                    ),
+                )
+            )
         if self._shutdown_policy is ShutdownPolicy.DISCARD:
             self._discard_pending()
 

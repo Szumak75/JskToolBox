@@ -688,6 +688,34 @@ def test_worker_can_discard_pending_messages() -> None:
     assert not worker.is_alive()
 
 
+def test_reject_and_drain_reports_shutdown_rejection() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    events: list[Observation] = []
+
+    class Collector:
+        def on_event(self, event: Observation) -> None:
+            events.append(event)
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            return None
+
+    worker = Worker(
+        queue,
+        shutdown_policy=ShutdownPolicy.REJECT_AND_DRAIN,
+        observer=Collector(),
+    )
+    worker.start()
+    worker.request_stop()
+    worker.join(1)
+
+    assert any(
+        event.kind is ObservationKind.REJECTED
+        and isinstance(event.error, QueueClosedError)
+        for event in events
+    )
+
+
 def test_discarded_request_reports_failure_to_waiting_requester() -> None:
     queue: MessageQueue[Envelope[Message]] = MessageQueue()
     started = Event()

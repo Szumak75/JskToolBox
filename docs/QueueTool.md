@@ -222,6 +222,12 @@ provides stable values such as `CREATED`, `RUNNING`, `STOPPING` and `STOPPED`.
 `MessageWorker` implements this contract without requiring consumers to
 inherit another lifecycle base class.
 
+`DRAIN` processes accepted messages without emitting a shutdown rejection
+event. `REJECT_AND_DRAIN` additionally emits a `REJECTED` observation with
+`QueueClosedError` when the worker begins rejecting new messages, while still
+draining accepted work. `DISCARD` removes pending messages and fails their
+reply channels.
+
 `LifecycleCoordinator` composes independent lifecycle components. It starts
 them in declaration order, requests shutdown in reverse order, optionally
 rolls back components after a startup failure, and aggregates lifecycle

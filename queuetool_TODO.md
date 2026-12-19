@@ -183,7 +183,7 @@ Define behavior after `ReplyChannel.wait()` times out:
 The policy must prevent unbounded retention and make late handler completion
 observable where required.
 
-### [ ] Make shutdown policy semantics distinct
+### [x] Make shutdown policy semantics distinct
 
 Implement the intended difference between:
 
