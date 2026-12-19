@@ -24,6 +24,7 @@ from .errors import (
 from .lifecycle import (
     LifecycleCoordinator,
     LifecycleProtocol,
+    LifecycleRegistry,
     LifecycleState,
     ShutdownPolicy,
 )
@@ -58,6 +59,7 @@ __all__ = [
     "LifecycleCoordinator",
     "LifecycleError",
     "LifecycleProtocol",
+    "LifecycleRegistry",
     "LifecycleState",
     "Message",
     "MessageQueue",

@@ -36,7 +36,9 @@ from jsktoolbox.queuetool import (
     LifecycleCoordinator,
     LifecycleError,
     LifecycleProtocol,
+    LifecycleRegistry,
     LifecycleState,
+    WorkerStateError,
 )
 
 
@@ -420,6 +422,70 @@ def test_lifecycle_coordinator_rolls_back_started_components() -> None:
     assert len(error.value.failures) == 1
     assert calls == ["start:first", "start:failing", "stop:first", "join:first"]
     assert coordinator.state is LifecycleState.FAILED
+
+
+def test_lifecycle_registry_orders_dependencies_and_stops_as_a_group() -> None:
+    calls: list[str] = []
+
+    class Component:
+        def __init__(self, name: str) -> None:
+            self.name = name
+            self.state = LifecycleState.CREATED
+
+        def start(self) -> None:
+            calls.append(f"start:{self.name}")
+            self.state = LifecycleState.RUNNING
+
+        def request_stop(self) -> None:
+            calls.append(f"stop:{self.name}")
+            self.state = LifecycleState.STOPPED
+
+        def join(self, timeout: float | None = None) -> None:
+            calls.append(f"join:{self.name}")
+
+    registry = LifecycleRegistry()
+    registry.register("database", Component("database"))
+    registry.register("worker", Component("worker"), depends_on=("database",))
+
+    assert registry.names == ("database", "worker")
+    registry.start()
+    registry.request_stop()
+    registry.join(1)
+
+    assert calls == [
+        "start:database",
+        "start:worker",
+        "stop:worker",
+        "stop:database",
+        "join:database",
+        "join:worker",
+    ]
+    assert registry.state is LifecycleState.STOPPED
+
+
+def test_lifecycle_registry_rejects_cycles_and_duplicate_names() -> None:
+    class Component:
+        state = LifecycleState.CREATED
+
+        def start(self) -> None:
+            self.state = LifecycleState.RUNNING
+
+        def request_stop(self) -> None:
+            self.state = LifecycleState.STOPPED
+
+        def join(self, timeout: float | None = None) -> None:
+            return None
+
+    registry = LifecycleRegistry()
+    registry.register("first", Component())
+
+    with pytest.raises(WorkerStateError):
+        registry.register("first", Component())
+
+    registry.register("second", Component(), depends_on=("third",))
+    registry.register("third", Component(), depends_on=("second",))
+    with pytest.raises(WorkerStateError):
+        registry.start()
 
 
 def test_worker_can_discard_pending_messages() -> None:

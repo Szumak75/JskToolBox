@@ -183,6 +183,9 @@ It supports fixed-delay and fixed-rate scheduling, an initial delay,
 `CancellationToken` cancellation, callback exception policies, and
 `wait_completed()` notification. It contains no GUI event-loop behavior.
 
+`LifecycleRegistry` provides named component grouping with dependency-aware
+startup, duplicate-name detection, reverse shutdown and grouped joining.
+
 ## Lifecycle Contract
 
 `LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`

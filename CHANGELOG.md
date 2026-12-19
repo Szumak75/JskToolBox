@@ -32,6 +32,7 @@ Allowed types:
 - `feat: add ordered QueueTool lifecycle coordination with rollback and aggregation`
 - `feat: add a generic closeable-resource protocol and queue drain completion`
 - `feat: add cancellable monotonic periodic tasks with fixed-rate scheduling`
+- `feat: add dependency-aware named lifecycle component registry`
 - `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
 - `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 - `feat: add typed QueueTool delivery and worker lifecycle observations`

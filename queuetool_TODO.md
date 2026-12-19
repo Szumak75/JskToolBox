@@ -34,6 +34,8 @@ The following universal library work has been completed:
   completion implemented by `MessageQueue`.
 - [x] Periodic task primitive with monotonic fixed-delay/fixed-rate scheduling,
   cancellation, exception policy and completion notification.
+- [x] Named lifecycle registry with dependency ordering, duplicate detection
+  and grouped start/stop/join operations.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -375,7 +377,7 @@ Add a generic, thread-based periodic execution helper with:
 It must not contain Tkinter or GUI callback logic. GUI projects can adapt the
 same scheduling concepts to their event loop locally.
 
-### [ ] Provide a task registry and component grouping primitive
+### [x] Provide a task registry and component grouping primitive
 
 Consider a generic registry for named running components. It should support:
 
