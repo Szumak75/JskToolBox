@@ -43,6 +43,8 @@ The following universal library work has been completed:
 - [x] Typed event emitter with ordered callbacks, removal, weak subscriptions,
   failure isolation and explicit shutdown.
 - [x] Backend-independent diagnostic events and metric sample protocols.
+- [x] Development-only concurrency helpers for bounded waits, controlled
+  barriers and captured thread failures.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -433,7 +435,7 @@ a reusable, typed event sink with:
 QueueTool may use such a utility, but the utility should also support unrelated
 components.
 
-### [ ] Provide concurrency test helpers separately
+### [x] Provide concurrency test helpers separately
 
 Consider a development-only test utility package for deterministic concurrency
 tests. Possible helpers include:
@@ -459,7 +461,7 @@ Provide small protocols for reporting:
 The library should not prescribe a metrics backend. Applications should adapt
 these hooks to their own logging, metrics or tracing systems.
 
-### [ ] Review naming and placement before implementation
+### [x] Review naming and placement before implementation
 
 Before adding any of the facilities above, verify whether equivalent utilities
 already exist in JskToolBox. New functionality should extend existing
