@@ -36,6 +36,7 @@ Allowed types:
 - `feat: add opt-in retry policies with fixed and exponential backoff`
 - `feat: add generic Success, Failure and Result value types`
 - `feat: add thread-safe typed EventEmitter subscriptions`
+- `feat: add backend-independent diagnostics and metrics hooks`
 - `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
 - `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 - `feat: add typed QueueTool delivery and worker lifecycle observations`

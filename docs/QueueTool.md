@@ -207,6 +207,13 @@ token-based removal, optional weak subscriptions, callback failure isolation
 and explicit `close()` semantics. It is independent of QueueTool message
 routing and can be reused by unrelated components.
 
+## Diagnostics and Metrics Hooks
+
+`DiagnosticEvent`, `MetricSample`, `DiagnosticReporter` and `MetricsReporter`
+define backend-independent telemetry contracts for state transitions, queue
+depth, operation duration, retries, failures and shutdown outcomes. QueueTool
+does not select a logging, metrics or tracing backend.
+
 ## Lifecycle Contract
 
 `LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`

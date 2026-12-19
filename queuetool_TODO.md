@@ -42,6 +42,7 @@ The following universal library work has been completed:
   transport.
 - [x] Typed event emitter with ordered callbacks, removal, weak subscriptions,
   failure isolation and explicit shutdown.
+- [x] Backend-independent diagnostic events and metric sample protocols.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -445,7 +446,7 @@ tests. Possible helpers include:
 
 These helpers should not become runtime dependencies of JskToolBox consumers.
 
-### [ ] Define universal diagnostics and metrics hooks
+### [x] Define universal diagnostics and metrics hooks
 
 Provide small protocols for reporting:
 

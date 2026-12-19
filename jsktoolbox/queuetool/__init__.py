@@ -45,6 +45,13 @@ from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
 from .result import Failure, Result, ResultValue, Success
 from .retry import BackoffMode, RetryPolicy
+from .telemetry import (
+    DiagnosticEvent,
+    DiagnosticReporter,
+    MetricSample,
+    MetricsReporter,
+    TelemetryKind,
+)
 from .workers import MessageWorker
 
 __all__ = [
@@ -55,6 +62,8 @@ __all__ = [
     "CloseableResourceProtocol",
     "Deadline",
     "DiagnosticSink",
+    "DiagnosticEvent",
+    "DiagnosticReporter",
     "EndpointNotFoundError",
     "EventEmitter",
     "Envelope",
@@ -69,6 +78,8 @@ __all__ = [
     "MessageQueue",
     "MessageRejectedError",
     "MessageWorker",
+    "MetricSample",
+    "MetricsReporter",
     "MessageQueueProtocol",
     "Observation",
     "ObservationKind",
@@ -88,6 +99,7 @@ __all__ = [
     "RequestTimeoutError",
     "ShutdownPolicy",
     "Subscription",
+    "TelemetryKind",
     "ThreadMessageQueue",
     "WorkerStateError",
 ]

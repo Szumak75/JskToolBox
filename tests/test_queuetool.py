@@ -13,6 +13,8 @@ from jsktoolbox.queuetool import (
     CancellationToken,
     CloseableResourceProtocol,
     Deadline,
+    DiagnosticEvent,
+    DiagnosticReporter,
     Dispatcher,
     Envelope,
     EventEmitter,
@@ -20,6 +22,8 @@ from jsktoolbox.queuetool import (
     MessageQueue,
     MessageQueueProtocol,
     MessageWorker,
+    MetricSample,
+    MetricsReporter,
     QueueClosedError,
     QueueFullError,
     EndpointNotFoundError,
@@ -31,6 +35,7 @@ from jsktoolbox.queuetool import (
     PeriodicMode,
     PeriodicTask,
     ShutdownPolicy,
+    TelemetryKind,
     RequestTimeoutError,
     ReplyChannel,
     RetryPolicy,
@@ -321,6 +326,38 @@ def test_event_emitter_close_is_idempotent_and_rejects_new_events() -> None:
         emitter.emit("ignored")
     with pytest.raises(RuntimeError):
         emitter.subscribe(lambda event: None)
+
+
+def test_telemetry_records_and_protocols_are_backend_independent() -> None:
+    event = DiagnosticEvent(
+        kind=TelemetryKind.FAILURE,
+        component="worker",
+        message="handler failed",
+        metadata={"attempt": 2},
+    )
+    sample = MetricSample(
+        name="queue.depth",
+        value=3,
+        tags={"endpoint": "worker"},
+    )
+
+    class Diagnostics:
+        def report(self, value: DiagnosticEvent) -> None:
+            self.value = value
+
+    class Metrics:
+        def record(self, value: MetricSample) -> None:
+            self.value = value
+
+    diagnostics = Diagnostics()
+    metrics = Metrics()
+    assert isinstance(diagnostics, DiagnosticReporter)
+    assert isinstance(metrics, MetricsReporter)
+    diagnostics.report(event)
+    metrics.record(sample)
+
+    assert diagnostics.value == event
+    assert metrics.value == sample
 
 
 def test_queue_rejects_unregistered_instance_attributes() -> None:
