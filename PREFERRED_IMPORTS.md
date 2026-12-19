@@ -74,9 +74,13 @@ from jsktoolbox.logstool.logs import LoggerClient
 from jsktoolbox.queuetool import (
     Dispatcher,
     Envelope,
+    Handler,
     Message,
     MessageQueue,
     MessageWorker,
+    Observation,
+    ObservationKind,
+    Observer,
     ReplyChannel,
     ShutdownPolicy,
 )
@@ -209,34 +213,40 @@ from jsktoolbox.devices.mikrotik.routerboard import RouterBoard
 These modules export directly - only one import style available:
 
 ### attribtool
+
 ```python
 from jsktoolbox.attribtool import NoDynamicAttributes
 from jsktoolbox.attribtool import ReadOnlyClass
 ```
 
 ### raisetool
+
 ```python
 from jsktoolbox.raisetool import Raise
 ```
 
 ### systemtool
+
 ```python
 from jsktoolbox.systemtool import CommandLineParser
 ```
 
 ### datetool
+
 ```python
 from jsktoolbox.datetool import Timestamp
 from jsktoolbox.datetool import DateTime
 ```
 
 ### nettool
+
 ```python
 from jsktoolbox.nettool import NetworkAddress
 ```
 
 ### edmctool
-Exports directly - no lazy loading in __init__.py
+
+Exports directly - no lazy loading in **init**.py
 
 ---
 
@@ -251,6 +261,7 @@ Exports directly - no lazy loading in __init__.py
 ## Example: Converting Imports
 
 ### Before (longer)
+
 ```python
 from jsktoolbox.configtool.main import Config
 from jsktoolbox.logstool.logs import LoggerClient, LoggerEngine
@@ -260,6 +271,7 @@ from jsktoolbox.basetool.data import BData
 ```
 
 ### After (preferred)
+
 ```python
 from jsktoolbox.configtool import Config
 from jsktoolbox.logstool import LoggerClient, LoggerEngine, LogFormatterTime

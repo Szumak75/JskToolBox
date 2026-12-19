@@ -8,6 +8,7 @@ Purpose: Route validated messages to direct endpoints and subscriptions.
 
 from dataclasses import dataclass, field
 from inspect import currentframe
+from logging import getLogger
 from threading import Lock
 from typing import Any, Dict, List, Optional, Type
 from uuid import UUID, uuid4
@@ -22,10 +23,12 @@ from .errors import (
     QueueClosedError,
 )
 from .messages import Message
+from .observers import Observation, ObservationKind, Observer
 from .queues import MessageQueue
 from .request_reply import ReplyChannel
 
 EnvelopeQueue = MessageQueue[Envelope[Message]]
+_LOGGER = getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,11 +52,16 @@ class Dispatcher(BData):
         # #[CONSTANTS]##########################################################
         ENDPOINTS: str = "__endpoints__"
         LOCK: str = "__lock__"
+        OBSERVER: str = "__observer__"
         SUBSCRIPTIONS: str = "__subscriptions__"
 
     # #[CONSTRUCTOR]############################################################
-    def __init__(self) -> None:
-        """Initialise an empty dispatcher."""
+    def __init__(self, observer: Observer | None = None) -> None:
+        """Initialise an empty dispatcher.
+
+        ### Arguments:
+        * observer: Observer | None - Optional delivery observer.
+        """
         self._set_data(
             key=self.__Keys.ENDPOINTS,
             value={},
@@ -68,6 +76,11 @@ class Dispatcher(BData):
             key=self.__Keys.LOCK,
             value=Lock(),
             set_default_type=None,
+        )
+        self._set_data(
+            key=self.__Keys.OBSERVER,
+            value=observer,
+            set_default_type=Optional[Observer],
         )
 
     # #[PROTECTED PROPERTIES]###################################################
@@ -85,6 +98,11 @@ class Dispatcher(BData):
                 currentframe(),
             )
         return endpoints
+
+    @property
+    def _observer(self) -> Optional[Observer]:
+        """Return the optional dispatcher observer."""
+        return self._get_data(key=self.__Keys.OBSERVER)
 
     @property
     def _state_lock(self) -> Lock:
@@ -127,9 +145,14 @@ class Dispatcher(BData):
             subscriptions: tuple[Subscription, ...] = tuple(  # noqa: E501
                 self._subscriptions
             )
-        for subscription in subscriptions:
-            if isinstance(message, subscription.message_type):
-                self._queue_for(subscription.endpoint).put(envelope)
+        try:
+            for subscription in subscriptions:
+                if isinstance(message, subscription.message_type):
+                    self._queue_for(subscription.endpoint).put(envelope)
+        except Exception as error:
+            self._observe(Observation(ObservationKind.REJECTED, message, error))
+            raise
+        self._observe(Observation(ObservationKind.PUBLISHED, message))
 
     def register(self, endpoint: str, queue: EnvelopeQueue) -> None:
         """Register a named queue endpoint.
@@ -213,6 +236,18 @@ class Dispatcher(BData):
             ]
 
     # #[PROTECTED METHODS]######################################################
+    def _observe(self, event: Observation) -> None:
+        """Send a delivery event to the optional observer.
+
+        ### Arguments:
+        * event: Observation - Delivery event to report.
+        """
+        if self._observer is not None:
+            try:
+                self._observer.on_event(event)
+            except Exception:
+                _LOGGER.exception("QueueTool dispatcher observer failed")
+
     def _queue_for(self, endpoint: str) -> EnvelopeQueue:
         """Return an endpoint queue or raise a routing error.
 
@@ -242,19 +277,26 @@ class Dispatcher(BData):
         try:
             self._validate_message(envelope.message)
             self._queue_for(endpoint).put(envelope)
-        except (EndpointNotFoundError, QueueClosedError):
+        except MessageRejectedError:
+            raise
+        except (EndpointNotFoundError, QueueClosedError) as error:
+            self._observe(
+                Observation(ObservationKind.REJECTED, envelope.message, error)
+            )
             raise
         except Exception as error:
+            self._observe(
+                Observation(ObservationKind.REJECTED, envelope.message, error)
+            )
             raise Raise.error(
                 "Message was rejected",
                 MessageRejectedError,
                 self._c_name,
                 currentframe(),
             ) from error
+        self._observe(Observation(ObservationKind.PUBLISHED, envelope.message))
 
-    # #[STATIC/CLASS METHODS]###################################################
-    @staticmethod
-    def _validate_message(message: Message) -> None:
+    def _validate_message(self, message: Message) -> None:
         """Validate one message and preserve a stable public error type.
 
         ### Arguments:
@@ -263,10 +305,11 @@ class Dispatcher(BData):
         try:
             message.validate()
         except Exception as error:
+            self._observe(Observation(ObservationKind.REJECTED, message, error))
             raise Raise.error(
                 "Message was rejected",
                 MessageRejectedError,
-                Dispatcher.__name__,
+                self._c_name,
                 currentframe(),
             ) from error
 

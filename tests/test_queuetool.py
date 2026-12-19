@@ -18,6 +18,8 @@ from jsktoolbox.queuetool import (
     EndpointNotFoundError,
     HandlerError,
     MessageRejectedError,
+    Observation,
+    ObservationKind,
     ShutdownPolicy,
     RequestTimeoutError,
     ReplyChannel,
@@ -119,6 +121,28 @@ def test_dispatcher_wraps_message_validation_failures() -> None:
 
     with pytest.raises(MessageRejectedError):
         dispatcher.send("worker", InvalidMessage())
+
+
+def test_dispatcher_observes_publication_and_rejection() -> None:
+    events: list[ObservationKind] = []
+
+    class Collector:
+        def on_event(self, event: Observation) -> None:
+            events.append(event.kind)
+
+    class InvalidMessage(Message):
+        def validate(self) -> None:
+            raise ValueError("invalid")
+
+    dispatcher = Dispatcher(observer=Collector())
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+
+    dispatcher.send("worker", Greeting("accepted"))
+    with pytest.raises(MessageRejectedError):
+        dispatcher.send("worker", InvalidMessage())
+
+    assert events == [ObservationKind.PUBLISHED, ObservationKind.REJECTED]
 
 
 def test_subscription_can_be_removed() -> None:
@@ -232,6 +256,39 @@ def test_observer_failure_does_not_stop_worker() -> None:
     worker.join(1)
 
     assert processed == ["one", "two"]
+    assert not worker.is_alive()
+
+
+def test_worker_observes_start_success_and_failure() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    events: list[ObservationKind] = []
+    finished = Event()
+
+    class Collector:
+        def on_event(self, event: Observation) -> None:
+            events.append(event.kind)
+            if len(events) == 4:
+                finished.set()
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            if message.text == "failure":
+                raise ValueError("handler failure")
+
+    worker = Worker(queue, observer=Collector())
+    worker.start()
+    queue.put(Envelope(Greeting("success")))
+    queue.put(Envelope(Greeting("failure")))
+    assert finished.wait(1)
+    worker.request_stop()
+    worker.join(1)
+
+    assert events == [
+        ObservationKind.STARTED,
+        ObservationKind.PROCESSED,
+        ObservationKind.STARTED,
+        ObservationKind.FAILED,
+    ]
     assert not worker.is_alive()
 
 

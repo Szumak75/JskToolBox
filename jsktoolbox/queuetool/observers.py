@@ -7,9 +7,21 @@ Purpose: Expose processing outcomes without changing delivery semantics.
 """
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
 from ..basetool import BClasses
+
+
+class ObservationKind(str, Enum):
+    """Identify a QueueTool processing or delivery event."""
+
+    # #[CONSTANTS]##############################################################
+    FAILED = "failed"
+    PROCESSED = "processed"
+    PUBLISHED = "published"
+    REJECTED = "rejected"
+    STARTED = "started"
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,7 +30,7 @@ class Observation(BClasses):
 
     # #[CONSTRUCTOR]############################################################
     # #[PUBLIC PROPERTIES]######################################################
-    kind: str
+    kind: ObservationKind
     message: Any
     error: BaseException | None = None
 

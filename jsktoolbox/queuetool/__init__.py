@@ -20,6 +20,8 @@ from .errors import (
 )
 from .lifecycle import ShutdownPolicy
 from .messages import Message
+from .observers import Observation, ObservationKind, Observer
+from .protocols import Handler
 from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
 from .workers import MessageWorker
@@ -29,10 +31,14 @@ __all__ = [
     "EndpointNotFoundError",
     "Envelope",
     "HandlerError",
+    "Handler",
     "Message",
     "MessageQueue",
     "MessageRejectedError",
     "MessageWorker",
+    "Observation",
+    "ObservationKind",
+    "Observer",
     "QueueClosedError",
     "QueueFullError",
     "QueueToolError",

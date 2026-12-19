@@ -18,6 +18,8 @@ from jsktoolbox.queuetool import (
     Message,
     MessageQueue,
     MessageWorker,
+    Observation,
+    ObservationKind,
 )
 
 
@@ -51,6 +53,19 @@ with `register()`, subscribe by message type with `subscribe()`, and remove a
 subscription using `unsubscribe()`. `publish()` sends an independent delivery
 to every matching subscription.
 
+An optional observer receives `Observation` instances for successful
+publication and rejected delivery:
+
+```python
+class DeliveryObserver:
+    def on_event(self, event: Observation) -> None:
+        if event.kind is ObservationKind.REJECTED:
+            print(f'Delivery rejected: {event.error}')
+
+
+dispatcher = Dispatcher(observer=DeliveryObserver())
+```
+
 ## MessageWorker
 
 Subclass `MessageWorker` and implement `handle(message)`. Start it with
@@ -75,6 +90,10 @@ worker.join()
 `Dispatcher.request()` sends a message and waits for the value returned by the
 worker handler. A missing response raises `RequestTimeoutError`; handler
 failures are reported as `HandlerError`.
+
+Workers report `STARTED`, `PROCESSED`, and `FAILED` events through the same
+observer protocol. Observer callback failures are logged and do not terminate
+message processing.
 
 QueueTool does not define application payloads, GUI events, database messages,
 serialization, persistence, retries, or network transports.

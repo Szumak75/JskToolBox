@@ -18,7 +18,7 @@ from ..raisetool import Raise
 from .envelopes import Envelope
 from .errors import QueueClosedError, WorkerStateError
 from .lifecycle import ShutdownPolicy
-from .observers import Observation, Observer
+from .observers import Observation, ObservationKind, Observer
 from .queues import MessageQueue
 
 M = TypeVar("M")
@@ -164,14 +164,17 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             except QueueClosedError:
                 return
             try:
+                self._observe(Observation(ObservationKind.STARTED, envelope.message))
                 result = self.handle(envelope.message)
                 if envelope.reply_to is not None:
                     envelope.reply_to.reply(result)
-                self._observe(Observation("processed", envelope.message))
+                self._observe(Observation(ObservationKind.PROCESSED, envelope.message))
             except BaseException as error:
                 if envelope.reply_to is not None:
                     envelope.reply_to.fail(error)
-                self._observe(Observation("failed", envelope.message, error))
+                self._observe(
+                    Observation(ObservationKind.FAILED, envelope.message, error)
+                )
             finally:
                 self._queue.task_done()
 
