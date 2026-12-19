@@ -21,7 +21,13 @@ T = TypeVar("T")
 
 
 class MessageQueue(BData, Generic[T]):
-    """Provide a FIFO queue with explicit lifecycle and capacity behavior."""
+    """Provide a typed FIFO queue with explicit close and capacity semantics.
+
+    The implementation wraps ``queue.Queue`` and adds a lifecycle flag. A
+    closed queue rejects future ``put`` calls, while already accepted items
+    remain available to ``get`` until they are drained. A zero ``maxsize``
+    creates an unbounded queue; a positive value enables bounded behavior.
+    """
 
     # #[CONSTANTS]##############################################################
     class __Keys(object, metaclass=ReadOnlyClass):
@@ -65,7 +71,14 @@ class MessageQueue(BData, Generic[T]):
     # #[PROTECTED PROPERTIES]###################################################
     @property
     def _queue(self) -> Queue[T]:
-        """Return the internal queue or report invalid state."""
+        """Return the standard-library queue used for item storage.
+
+        ### Returns:
+        Queue[T] - Internal FIFO storage.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         queue: Optional[Queue[T]] = self._get_data(key=self.__Keys.QUEUE)
         if queue is None:
             raise Raise.error(
@@ -78,7 +91,14 @@ class MessageQueue(BData, Generic[T]):
 
     @property
     def _state_lock(self) -> Lock:
-        """Return the state lock or report invalid state."""
+        """Return the lock protecting queue lifecycle state.
+
+        ### Returns:
+        Lock - Lock used to coordinate close and put operations.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         state_lock: Optional[Lock] = self._get_data(key=self.__Keys.LOCK)
         if state_lock is None:
             raise Raise.error(
@@ -92,18 +112,30 @@ class MessageQueue(BData, Generic[T]):
     # #[PUBLIC PROPERTIES]######################################################
     @property
     def closed(self) -> bool:
-        """Return whether this queue rejects new items."""
+        """Return whether this queue rejects new items.
+
+        ### Returns:
+        bool - ``True`` after ``close`` has been called; otherwise ``False``.
+        """
         with self._state_lock:
             return bool(self._get_data(key=self.__Keys.CLOSED))
 
     # #[PUBLIC METHODS]#########################################################
     def close(self) -> None:
-        """Reject new items while allowing accepted items to drain."""
+        """Close the queue for new items while preserving pending items.
+
+        Closing is idempotent. Items already accepted remain available and
+        must still be completed with ``task_done`` before ``join`` returns.
+        """
         with self._state_lock:
             self._set_data(key=self.__Keys.CLOSED, value=True)
 
     def get(self, timeout: float | None = None) -> T:
-        """Remove and return the next item.
+        """Remove and return the next FIFO item.
+
+        An empty open queue follows the standard-library queue behavior. Once
+        the queue is closed and no item remains, the method translates the
+        empty condition into ``QueueClosedError``.
 
         ### Arguments:
         * timeout: float | None - Maximum wait in seconds.
@@ -124,11 +156,20 @@ class MessageQueue(BData, Generic[T]):
             raise
 
     def join(self) -> None:
-        """Wait until all accepted items have been marked done."""
+        """Wait until every accepted item has been marked done.
+
+        The method delegates to the standard-library unfinished-task counter.
+        Each successful ``get`` must be paired with exactly one
+        ``task_done`` call.
+        """
         self._queue.join()
 
     def put(self, item: T, timeout: float | None = None) -> None:
-        """Append an item unless the queue is closed or full.
+        """Append an item unless the queue is closed or remains full.
+
+        The method checks closure while waiting for capacity so a blocked
+        producer can be released by ``close``. A ``None`` timeout waits until
+        capacity becomes available or the queue closes.
 
         ### Arguments:
         * item: T - Item to append.
@@ -182,7 +223,11 @@ class MessageQueue(BData, Generic[T]):
                 sleep(0.05)
 
     def task_done(self) -> None:
-        """Mark one retrieved item as processed."""
+        """Mark one item returned by ``get`` as processed.
+
+        ### Raises:
+        * ValueError: If called more times than successful ``get`` calls.
+        """
         self._queue.task_done()
 
 

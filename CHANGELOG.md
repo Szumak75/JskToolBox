@@ -33,6 +33,10 @@ Allowed types:
 - `feat: add correlation identifiers to QueueTool request-reply operations`
 - `feat: add public QueueTool queue and handler extension protocols`
 
+### Documentation
+
+- `docs: document QueueTool classes, methods, extension protocols, and integration boundaries`
+
 ### Test
 
 - `test: cover mouse-wheel binding propagation and scroll-event handling for vertical scrolled frames`

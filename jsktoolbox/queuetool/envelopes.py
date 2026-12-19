@@ -20,13 +20,32 @@ R = TypeVar("R")
 
 
 def _utc_now() -> datetime:
-    """Return the current UTC timestamp."""
+    """Return the current timezone-aware UTC timestamp.
+
+    ### Returns:
+    datetime - The current UTC time used as the default envelope creation
+    timestamp.
+    """
     return datetime.now(timezone.utc)
 
 
 @dataclass(frozen=True, slots=True)
 class Envelope(BClasses, Generic[M]):
-    """Wrap a message with identifiers and optional request-reply metadata."""
+    """Keep transport metadata separate from an application message.
+
+    An envelope is immutable after creation and is intended to move through
+    QueueTool queues without changing the domain object. ``message_id`` is
+    unique to the transport instance, while ``correlation_id`` links a
+    request to related delivery and observation events. ``reply_to`` is
+    populated only for request-reply operations.
+
+    ### Attributes:
+    * message: M - Application-owned message carried by the envelope.
+    * message_id: UUID - Unique identifier for this transport envelope.
+    * correlation_id: UUID | None - Identifier shared by a request flow.
+    * reply_to: ReplyChannel[R] | None - Optional channel for a reply.
+    * created_at: datetime - Time at which the envelope was created.
+    """
 
     # #[CONSTRUCTOR]############################################################
     # #[PUBLIC PROPERTIES]######################################################

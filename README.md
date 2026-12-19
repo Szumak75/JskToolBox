@@ -38,8 +38,39 @@ module-by-module guides; the sections below highlight the available references.
 ## Thread Communication
 
 - **QueueTool** – typed in-process message queues, type-based routing, worker
-  lifecycle management, and request-reply communication
+  lifecycle management, request-reply communication, correlation identifiers,
+  observation hooks, and structural extension protocols
   [QueueTool Readme](docs/QueueTool.md)
+
+QueueTool keeps application messages independent from transport metadata and
+supports:
+
+- direct delivery to named endpoints;
+- type-based broadcast subscriptions;
+- shared work queues consumed by multiple workers;
+- bounded FIFO queues with explicit close and shutdown policies;
+- request-reply operations with timeout and correlation ID handling;
+- typed observers for publication, rejection, and worker lifecycle events;
+- custom queue and handler implementations through public protocols.
+
+Example:
+
+```python
+from dataclasses import dataclass
+
+from jsktoolbox.queuetool import Dispatcher, Message, MessageQueue
+
+
+@dataclass(frozen=True, slots=True)
+class Greeting(Message):
+    text: str
+
+
+dispatcher = Dispatcher()
+queue = MessageQueue()
+dispatcher.register('greetings', queue)
+dispatcher.send('greetings', Greeting('hello'))
+```
 
 ## Tkinter
 

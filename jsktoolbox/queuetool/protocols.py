@@ -13,33 +13,61 @@ T = TypeVar("T")
 
 @runtime_checkable
 class MessageQueueProtocol(Protocol[T]):
-    """Protocol for queue implementations used by QueueTool."""
+    """Define the structural queue contract used by QueueTool.
+
+    A custom queue does not need to inherit from ``MessageQueue``. It must
+    provide the lifecycle, blocking, FIFO, and task-accounting operations
+    declared below.
+    """
 
     # #[PUBLIC PROPERTIES]######################################################
     @property
     def closed(self) -> bool:
-        """Return whether the queue rejects new items."""
+        """Return whether the queue rejects new items.
+
+        ### Returns:
+        bool - ``True`` when the queue is closed.
+        """
 
     # #[PUBLIC METHODS]#########################################################
     def close(self) -> None:
-        """Close the queue for new items."""
+        """Close the queue for new items.
+
+        Accepted items remain available until drained.
+        """
 
     def get(self, timeout: float | None = None) -> T:
-        """Remove and return one queued item."""
+        """Remove and return one queued item.
+
+        ### Arguments:
+        * timeout: float | None - Maximum wait time in seconds.
+
+        ### Returns:
+        T - Next item in FIFO order.
+        """
 
     def join(self) -> None:
-        """Wait until all queued items are marked done."""
+        """Wait until all accepted items are marked done."""
 
     def put(self, item: T, timeout: float | None = None) -> None:
-        """Add one item to the queue."""
+        """Add one item to the queue.
+
+        ### Arguments:
+        * item: T - Item to enqueue.
+        * timeout: float | None - Maximum wait time for capacity.
+        """
 
     def task_done(self) -> None:
-        """Mark one retrieved item as processed."""
+        """Mark one item returned by ``get`` as processed."""
 
 
 @runtime_checkable
 class Handler(Protocol[T]):
-    """Protocol for application message handlers."""
+    """Define the callable contract for application message handlers.
+
+    A handler receives one application message and may return a value for a
+    request-reply caller. One-way handlers may return ``None``.
+    """
 
     # #[PUBLIC METHODS]#########################################################
     def __call__(self, message: T) -> object:

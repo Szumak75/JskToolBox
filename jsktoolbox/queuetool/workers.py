@@ -26,7 +26,13 @@ _LOGGER = getLogger(__name__)
 
 
 class MessageWorker(ThBaseObject, Thread, Generic[M]):
-    """Consume message envelopes on a dedicated thread."""
+    """Consume message envelopes on a dedicated worker thread.
+
+    Subclasses implement ``handle`` to provide application behavior. The
+    worker owns queue consumption, reply publication, exception boundaries,
+    observation events, and the configured shutdown policy. Queue and handler
+    contracts remain independent of the application domain.
+    """
 
     # #[CONSTANTS]##############################################################
     class __Keys(object, metaclass=ReadOnlyClass):
@@ -84,13 +90,24 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
     # #[PROTECTED PROPERTIES]###################################################
     @property
     def _observer(self) -> Optional[Observer]:
-        """Return the optional worker observer."""
+        """Return the optional processing observer.
+
+        ### Returns:
+        Observer | None - Observer receiving worker lifecycle events.
+        """
         return self._get_data(key=self.__Keys.OBSERVER)
 
     @property
     def _queue(self) -> MessageQueueProtocol[Envelope[M]]:
-        """Return the queue consumed by the worker."""
-        queue: Optional[MessageQueue[Envelope[M]]] = self._get_data(
+        """Return the queue consumed by the worker.
+
+        ### Returns:
+        MessageQueueProtocol[Envelope[M]] - Worker input queue.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
+        queue: Optional[MessageQueueProtocol[Envelope[M]]] = self._get_data(
             key=self.__Keys.QUEUE
         )
         if queue is None:
@@ -104,7 +121,14 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
 
     @property
     def _shutdown_policy(self) -> ShutdownPolicy:
-        """Return the worker shutdown policy."""
+        """Return the configured shutdown policy.
+
+        ### Returns:
+        ShutdownPolicy - Policy applied by ``request_stop``.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         shutdown_policy: Optional[ShutdownPolicy] = self._get_data(
             key=self.__Keys.SHUTDOWN_POLICY
         )
@@ -119,7 +143,14 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
 
     @property
     def _stop_requested(self) -> Event:
-        """Return the worker stop event."""
+        """Return the event set when shutdown has been requested.
+
+        ### Returns:
+        Event - Worker stop signal.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         stop_requested: Optional[Event] = self._get_data(  # noqa: E501
             key=self.__Keys.STOP_REQUESTED
         )
@@ -134,7 +165,10 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
 
     # #[PUBLIC METHODS]#########################################################
     def handle(self, message: M) -> object:
-        """Handle one message; subclasses must provide domain behavior.
+        """Handle one application message.
+
+        Subclasses must override this method. Returning a value publishes that
+        value to a request-reply channel when the envelope contains one.
 
         ### Arguments:
         * message: M - Application message.
@@ -150,7 +184,14 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         )
 
     def request_stop(self) -> None:
-        """Request a stop and apply the configured queue policy."""
+        """Request shutdown and apply the configured queue policy.
+
+        The queue is closed before pending items are either drained or
+        discarded. A worker must be started before shutdown can be requested.
+
+        ### Raises:
+        * WorkerStateError: If the worker has not been started.
+        """
         if not self.is_alive() and self.ident is None:
             raise Raise.error(
                 "Worker has not been started",
@@ -164,7 +205,11 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             self._discard_pending()
 
     def run(self) -> None:
-        """Consume messages until the queue is closed and drained."""
+        """Consume messages until the queue is closed and exhausted.
+
+        Handler exceptions are returned to requesters and reported through
+        failed observation events without terminating unrelated queue users.
+        """
         while True:
             try:
                 envelope = self._queue.get(timeout=0.05)
@@ -204,7 +249,11 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
 
     # #[PROTECTED METHODS]######################################################
     def _discard_pending(self) -> None:
-        """Remove accepted but not yet processed messages."""
+        """Remove pending messages without invoking their handlers.
+
+        Request envelopes removed by this policy receive a lifecycle failure
+        through their reply channels so requesters are not left waiting.
+        """
         while True:
             try:
                 envelope = self._queue.get(timeout=0)
@@ -226,6 +275,9 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
 
     def _observe(self, event: Observation) -> None:
         """Send an event to the optional observer.
+
+        Observer callback failures are logged and isolated from message
+        processing.
 
         ### Arguments:
         * event: Observation - Processing event to report.

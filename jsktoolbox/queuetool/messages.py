@@ -10,14 +10,20 @@ from ..basetool import BClasses
 
 
 class Message(BClasses):
-    """Provide the marker and validation contract for application messages."""
+    """Define the domain-independent contract for QueueTool messages.
+
+    Applications subclass ``Message`` to create immutable or otherwise
+    application-owned command, event, request, and response objects. QueueTool
+    does not prescribe message fields, serialization, or a payload container.
+    """
 
     # #[PUBLIC METHODS]#########################################################
     def validate(self) -> None:
         """Validate the message before it is published.
 
         The default implementation accepts every message. Applications may
-        override this method when their message has additional invariants.
+        override this method to enforce domain invariants before a dispatcher
+        places the message in an endpoint or subscription queue.
         """
 
 

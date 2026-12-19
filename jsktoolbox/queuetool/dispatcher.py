@@ -33,7 +33,17 @@ _LOGGER = getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class Subscription(BData):
-    """Identify a registered message-type subscription."""
+    """Identify one type-based broadcast subscription.
+
+    A subscription associates an application message type with a registered
+    endpoint. The generated identifier allows one subscription to be removed
+    without affecting other subscriptions for the same endpoint or type.
+
+    ### Attributes:
+    * message_type: Type[Message] - Message type accepted by the subscription.
+    * endpoint: str - Registered destination endpoint name.
+    * subscription_id: UUID - Stable identifier for lifecycle operations.
+    """
 
     # #[CONSTRUCTOR]############################################################
     # #[PUBLIC PROPERTIES]######################################################
@@ -43,7 +53,13 @@ class Subscription(BData):
 
 
 class Dispatcher(BData):
-    """Route messages to registered queues and type subscriptions."""
+    """Route validated messages to named endpoints and subscriptions.
+
+    ``Dispatcher`` owns routing only. It does not execute handlers, inspect
+    application state, or impose a payload format. Direct messages are sent to
+    one endpoint, while published messages are copied logically to every
+    matching subscription. An optional observer receives delivery events.
+    """
 
     # #[CONSTANTS]##############################################################
     class __Keys(object, metaclass=ReadOnlyClass):
@@ -86,7 +102,14 @@ class Dispatcher(BData):
     # #[PROTECTED PROPERTIES]###################################################
     @property
     def _endpoints(self) -> Dict[str, EnvelopeQueue]:
-        """Return registered endpoints or report invalid state."""
+        """Return the endpoint registry.
+
+        ### Returns:
+        Dict[str, EnvelopeQueue] - Registered destination queues.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         endpoints: Optional[Dict[str, EnvelopeQueue]] = self._get_data(
             key=self.__Keys.ENDPOINTS
         )
@@ -101,12 +124,23 @@ class Dispatcher(BData):
 
     @property
     def _observer(self) -> Optional[Observer]:
-        """Return the optional dispatcher observer."""
+        """Return the optional delivery observer.
+
+        ### Returns:
+        Observer | None - Observer receiving dispatcher events.
+        """
         return self._get_data(key=self.__Keys.OBSERVER)
 
     @property
     def _state_lock(self) -> Lock:
-        """Return the dispatcher lock or report invalid state."""
+        """Return the lock protecting endpoint and subscription state.
+
+        ### Returns:
+        Lock - Dispatcher state lock.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         state_lock: Optional[Lock] = self._get_data(key=self.__Keys.LOCK)
         if state_lock is None:
             raise Raise.error(
@@ -119,7 +153,14 @@ class Dispatcher(BData):
 
     @property
     def _subscriptions(self) -> List[Subscription]:
-        """Return subscriptions or report invalid state."""
+        """Return the registered subscription list.
+
+        ### Returns:
+        List[Subscription] - Current broadcast subscriptions.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         subscriptions: Optional[List[Subscription]] = self._get_data(
             key=self.__Keys.SUBSCRIPTIONS
         )
@@ -135,6 +176,10 @@ class Dispatcher(BData):
     # #[PUBLIC METHODS]#########################################################
     def publish(self, message: Message) -> None:
         """Publish a message to every matching subscription.
+
+        Each matching subscription receives the same transport message and
+        retains FIFO ordering within its own endpoint queue. Routing failures
+        are reported to the optional observer and propagated to the caller.
 
         ### Arguments:
         * message: Message - Message to publish.
@@ -155,11 +200,11 @@ class Dispatcher(BData):
         self._observe(Observation(ObservationKind.PUBLISHED, message))
 
     def register(self, endpoint: str, queue: EnvelopeQueue) -> None:
-        """Register a named queue endpoint.
+        """Register or replace a named queue endpoint.
 
         ### Arguments:
         * endpoint: str - Endpoint name.
-        * queue: MessageQueue[Envelope[Message]] - Destination queue.
+        * queue: MessageQueueProtocol[Envelope[Message]] - Destination queue.
         """
         with self._state_lock:
             self._endpoints[endpoint] = queue
@@ -168,6 +213,10 @@ class Dispatcher(BData):
         self, endpoint: str, message: Message, timeout: float | None = None
     ) -> Any:
         """Send a message and wait for the handler result.
+
+        A fresh correlation identifier is generated for every request and is
+        stored in both the envelope and its reply channel. The request caller
+        owns the timeout policy.
 
         ### Arguments:
         * endpoint: str - Destination endpoint name.
@@ -190,7 +239,7 @@ class Dispatcher(BData):
         return channel.wait(timeout)
 
     def send(self, endpoint: str, message: Message) -> None:
-        """Send a message to one endpoint.
+        """Send a message to exactly one endpoint.
 
         ### Arguments:
         * endpoint: str - Destination endpoint name.
@@ -202,6 +251,9 @@ class Dispatcher(BData):
         self, message_type: Type[Message], endpoint: str
     ) -> Subscription:
         """Subscribe an endpoint to a message type.
+
+        A published message is delivered to every subscription whose declared
+        type accepts the message through ``isinstance`` matching.
 
         ### Arguments:
         * message_type: Type[Message] - Type routed to the endpoint.
@@ -217,7 +269,7 @@ class Dispatcher(BData):
         return subscription
 
     def unregister(self, endpoint: str) -> None:
-        """Remove an endpoint and its subscriptions.
+        """Remove an endpoint and all subscriptions targeting it.
 
         ### Arguments:
         * endpoint: str - Endpoint name.
@@ -231,7 +283,7 @@ class Dispatcher(BData):
             ]
 
     def unsubscribe(self, subscription: Subscription) -> None:
-        """Remove one subscription.
+        """Remove one subscription without affecting other registrations.
 
         ### Arguments:
         * subscription: Subscription - Subscription to remove.
@@ -247,6 +299,9 @@ class Dispatcher(BData):
     def _observe(self, event: Observation) -> None:
         """Send a delivery event to the optional observer.
 
+        Observer failures are logged and isolated so diagnostics cannot alter
+        message delivery or stop a dispatcher caller.
+
         ### Arguments:
         * event: Observation - Delivery event to report.
         """
@@ -257,7 +312,7 @@ class Dispatcher(BData):
                 _LOGGER.exception("QueueTool dispatcher observer failed")
 
     def _queue_for(self, endpoint: str) -> EnvelopeQueue:
-        """Return an endpoint queue or raise a routing error.
+        """Resolve an endpoint name to its queue.
 
         ### Arguments:
         * endpoint: str - Endpoint name to resolve.
@@ -277,6 +332,10 @@ class Dispatcher(BData):
         self, endpoint: str, envelope: Envelope[Message]
     ) -> None:
         """Validate and enqueue one envelope.
+
+        This internal operation is shared by direct send and request-reply.
+        It preserves endpoint and closure errors while translating unrelated
+        transport failures into ``MessageRejectedError``.
 
         ### Arguments:
         * endpoint: str - Destination endpoint name.
@@ -322,6 +381,9 @@ class Dispatcher(BData):
 
     def _validate_message(self, message: Message) -> None:
         """Validate one message and preserve a stable public error type.
+
+        Application validation exceptions are chained to
+        ``MessageRejectedError`` and reported to the optional observer.
 
         ### Arguments:
         * message: Message - Message to validate.

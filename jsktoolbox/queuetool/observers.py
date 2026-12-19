@@ -15,7 +15,12 @@ from ..basetool import BClasses
 
 
 class ObservationKind(str, Enum):
-    """Identify a QueueTool processing or delivery event."""
+    """Identify a QueueTool delivery, processing, or failure event.
+
+    ``PUBLISHED`` and ``REJECTED`` describe dispatcher delivery. ``STARTED``,
+    ``PROCESSED``, and ``FAILED`` describe worker handling. The enum inherits
+    from ``str`` so values remain convenient for logs and serializers.
+    """
 
     # #[CONSTANTS]##############################################################
     FAILED = "failed"
@@ -27,7 +32,14 @@ class ObservationKind(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class Observation(BClasses):
-    """Describe one observable worker processing event."""
+    """Carry one immutable QueueTool observation event.
+
+    ### Attributes:
+    * kind: ObservationKind - Category of the observed event.
+    * message: Any - Application message associated with the event.
+    * error: BaseException | None - Original failure, when applicable.
+    * correlation_id: UUID | None - Request flow identifier, when available.
+    """
 
     # #[CONSTRUCTOR]############################################################
     # #[PUBLIC PROPERTIES]######################################################
@@ -39,7 +51,12 @@ class Observation(BClasses):
 
 @runtime_checkable
 class Observer(Protocol):
-    """Protocol implemented by QueueTool observation consumers."""
+    """Define the callback contract for QueueTool observers.
+
+    Implementations should keep callbacks short and non-blocking. QueueTool
+    isolates observer exceptions so diagnostics cannot change delivery or
+    terminate a worker.
+    """
 
     # #[PUBLIC METHODS]#########################################################
     def on_event(self, event: Observation) -> None:

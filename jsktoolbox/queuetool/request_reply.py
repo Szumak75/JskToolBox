@@ -21,7 +21,14 @@ ReplyValue = Tuple[bool, R | BaseException]
 
 
 class ReplyChannel(BData, Generic[R]):
-    """Store exactly one successful reply or handler failure."""
+    """Coordinate exactly one reply between a worker and a requester.
+
+    A channel has a one-item internal buffer. A worker publishes either a
+    successful value with ``reply`` or the original handler exception with
+    ``fail``. The requester consumes that result through ``wait``. The
+    optional correlation identifier allows the channel to be associated with
+    its request envelope.
+    """
 
     # #[CONSTANTS]##############################################################
     class __Keys(object, metaclass=ReadOnlyClass):
@@ -52,12 +59,23 @@ class ReplyChannel(BData, Generic[R]):
     # #[PROTECTED PROPERTIES]###################################################
     @property
     def _correlation_id(self) -> Optional[UUID]:
-        """Return the request correlation identifier."""
+        """Return the stored request correlation identifier.
+
+        ### Returns:
+        UUID | None - Identifier associated with the request, if available.
+        """
         return self._get_data(key=self.__Keys.CORRELATION_ID)
 
     @property
     def _queue(self) -> Queue[ReplyValue]:
-        """Return the reply queue or report invalid state."""
+        """Return the internal one-item reply queue.
+
+        ### Returns:
+        Queue[ReplyValue] - Internal reply storage.
+
+        ### Raises:
+        * ValueError: If internal state was not initialized.
+        """
         queue: Optional[Queue[ReplyValue]] = self._get_data(  # noqa: E501
             key=self.__Keys.QUEUE
         )
@@ -73,7 +91,11 @@ class ReplyChannel(BData, Generic[R]):
     # #[PUBLIC PROPERTIES]######################################################
     @property
     def correlation_id(self) -> UUID | None:
-        """Return the request correlation identifier."""
+        """Return the request correlation identifier.
+
+        ### Returns:
+        UUID | None - Identifier shared with the request envelope.
+        """
         return self._correlation_id
 
     # #[PUBLIC METHODS]#########################################################
@@ -86,7 +108,7 @@ class ReplyChannel(BData, Generic[R]):
         self._publish(False, error)
 
     def reply(self, value: R) -> None:
-        """Publish a successful response.
+        """Publish a successful response to the requester.
 
         ### Arguments:
         * value: R - Response value.
@@ -94,7 +116,11 @@ class ReplyChannel(BData, Generic[R]):
         self._publish(True, value)
 
     def wait(self, timeout: float | None = None) -> R:
-        """Wait for and return the response.
+        """Wait for and return the single response.
+
+        The original handler exception is chained to ``HandlerError`` when the
+        worker reports failure. A timeout is translated to
+        ``RequestTimeoutError``.
 
         ### Arguments:
         * timeout: float | None - Maximum wait in seconds.

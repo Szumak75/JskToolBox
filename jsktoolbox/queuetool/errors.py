@@ -10,49 +10,49 @@ from ..attribtool import NoDynamicAttributes
 
 
 class QueueToolError(NoDynamicAttributes, Exception):
-    """Base exception for QueueTool failures."""
+    """Base class for all QueueTool transport and lifecycle failures."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class QueueClosedError(QueueToolError):
-    """Raised when an operation targets a closed queue."""
+    """Report an attempt to use a queue that no longer accepts or returns data."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class QueueFullError(QueueToolError):
-    """Raised when a bounded queue cannot accept a message."""
+    """Report that a bounded queue remained full until its put timeout expired."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class EndpointNotFoundError(QueueToolError):
-    """Raised when a dispatcher endpoint is not registered."""
+    """Report that a dispatcher endpoint name has not been registered."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class MessageRejectedError(QueueToolError):
-    """Raised when a message fails validation or routing."""
+    """Report validation or transport rejection of an application message."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class RequestTimeoutError(QueueToolError, TimeoutError):
-    """Raised when a request does not receive a reply before its timeout."""
+    """Report that a request reply was not received before its timeout."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class WorkerStateError(QueueToolError):
-    """Raised when a worker lifecycle operation is invalid."""
+    """Report an invalid worker lifecycle operation or shutdown transition."""
 
     # #[CONSTRUCTOR]############################################################
 
 
 class HandlerError(QueueToolError):
-    """Raised when a worker handler fails while processing a message."""
+    """Report a handler failure returned to a request-reply caller."""
 
     # #[CONSTRUCTOR]############################################################
 
