@@ -159,3 +159,73 @@ cp AGENTS-PYTEMPLATE.md /path/to/project/AGENTS.md
 **Podsumowanie:**
 
 Kompleksowa standaryzacja docstringów w projekcie została zakończona. Wszystkie publiczne metody, gettery i settery mają wymagane sekcje dokumentacji. Standard jest udokumentowany w AGENTS.md i stosowany konsekwentnie w całym projekcie. Pozostaje tylko okresowa aktualizacja przy dodawaniu nowego kodu.
+
+## QueueTool integration audit
+
+Audyt projektu wykazał dwa rzeczywiste obszary, w których QueueTool może
+zastąpić wcześniejsze mechanizmy kolejek komunikatów. Migracja musi zachować
+zasadę jednego wątku loggera: producenci przekazują komunikaty do współdzielonej
+kolejki, a decyzja o zapisie należy do `logstool`.
+
+### Priority 1 — `logstool`
+
+Aktualny mechanizm:
+
+- `jsktoolbox/logstool/queue.py` implementuje `LoggerQueue` za pomocą mutowalnej
+  listy.
+- `LoggerClient` zapisuje pary `(level, message)`.
+- `LoggerEngine` posiada kolejkę i opróżnia ją synchronicznie.
+- `ThLoggerProcessor` zapewnia pojedynczy wątek loggera.
+- `BLoggerQueue` oraz moduły MikroTik współdzielą tę samą kolejkę loggera.
+
+Zadania:
+
+- [ ] Zdefiniować reprezentację rekordu logowania dla transportu QueueTool,
+      zachowując poziom, treść, nazwę klienta i kolejność.
+- [ ] Zastąpić wewnętrzne przechowywanie `LoggerQueue` kolejką zgodną z
+      QueueTool albo adapterem kompatybilności.
+- [ ] Przebudować `LoggerEngine` i `ThLoggerProcessor` tak, aby korzystały z
+      cyklu życia `MessageWorker`.
+- [ ] Zachować publiczne API `LoggerClient`, `BLoggerQueue` i silników.
+- [ ] Zweryfikować wszystkich producentów, szczególnie
+      `jsktoolbox/devices/mikrotik/*`, pod kątem jednej współdzielonej kolejki.
+- [ ] Dodać testy FIFO, wielu producentów, routingu poziomów, opróżniania i
+      zamykania.
+- [ ] Usunąć starą implementację kolejki dopiero po potwierdzeniu zgodności
+      zachowania.
+
+### Priority 2 — starszy mechanizm `edmctool`
+
+`jsktoolbox/edmctool/logs.py` i `edmctool/base.py` używają bezpośrednio
+`queue.Queue`/`SimpleQueue`. `LogClient` tworzy rekordy `Log`, a klasy
+`Euclid`, `AlgAStar`, `AlgTsp`, `AlgGeneric`, `AlgGenetic`, `AlgGenetic2` i
+`AlgSimulatedAnnealing` przyjmują te kolejki w konstruktorach.
+
+Zadania:
+
+- [ ] Zdecydować, czy stare API EDMC pozostaje wspierane, czy staje się
+      adapterem do `logstool`.
+- [ ] Dodać adapter tłumaczący rekordy `Log` na wspólny format loggera.
+- [ ] Zastąpić kontrakty `Union[Queue, SimpleQueue]` wybranym protokołem
+      kompatybilności.
+- [ ] Zachować właściwości klienta `debug`, `info`, `warning`, `error` i
+      `critical`, kierując je do jednego procesora loggera.
+- [ ] Zaktualizować konstruktory `edmctool/math.py` oraz testy.
+- [ ] Dodać test migracyjny obejmujący starego producenta i nowego konsumenta.
+
+### Mechanizmy wykluczone z migracji
+
+- `RBQueue` w module MikroTik jest obiektem domenowym RouterOS.
+- `frontier`, `remaining`, `reachable` i podobne kolekcje w `edmctool/math.py`
+  są stanem algorytmów, a nie kolejkami komunikatów.
+- `threading.Event` i pola cyklu życia wątków są mechanizmami sterującymi.
+- Kolejki używane wyłącznie w testach i przykładach pozostają fixture’ami.
+
+### Kolejność i kryteria akceptacji
+
+- [ ] Najpierw ukończyć i przetestować adapter `logstool`.
+- [ ] Następnie migrować `edmctool`.
+- [ ] W okresie przejściowym utrzymać starą i nową ścieżkę równolegle.
+- [ ] Porównać kolejność, utratę komunikatów, routing poziomów i zamykanie.
+- [ ] Migrować konsumentów stopniowo, zaczynając od jednego klienta loggera.
+- [ ] Usunąć kod zgodności dopiero po przejściu wszystkich testów integracyjnych.
