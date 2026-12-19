@@ -223,26 +223,23 @@ The envelope currently uses a generic `R` for `reply_to`, while dispatcher
 operations expose `Any` in the request path. Align the generic parameters so
 the intended request and response relationship is clear to type checkers.
 
-### [ ] Review observation payload typing
+### [x] Review observation payload typing
 
-`Observation.message` currently uses `Any`. Consider a bounded `Message` type
-or a generic observation type while retaining the ability to observe custom
-messages.
+`Observation[M]` uses a covariant type parameter bounded by `Message`, retaining
+typed access to custom application messages.
 
-### [ ] Define endpoint ownership
+### [x] Define endpoint ownership
 
-Document whether `Dispatcher.register()` transfers queue ownership, merely
-registers a borrowed queue, or permits replacement while messages are pending.
-Define whether `unregister()` closes the queue. This is important for orderly
-Disco2 shutdown.
+`Dispatcher.register()` stores a borrowed queue and never closes it.
+`unregister()` removes routing and subscriptions without closing the queue; the
+application owns queue shutdown.
 
-### [ ] Define registration replacement behavior
+### [x] Define registration replacement behavior
 
-Registering an existing endpoint currently replaces its queue. Decide whether
-replacement should be rejected, require explicit unregistering, or return the
-previous endpoint state.
+Registering an existing endpoint raises `EndpointAlreadyRegisteredError`.
+Callers must explicitly unregister before registering a replacement.
 
-### [ ] Review validation timing
+### [x] Review validation timing
 
 Document whether message validation occurs:
 
@@ -250,8 +247,9 @@ Document whether message validation occurs:
 - on direct send and request;
 - again when a worker receives the envelope.
 
-The policy should avoid duplicate expensive validation while still protecting
-custom queues and direct endpoint use.
+Dispatcher send and publish operations perform domain validation once before
+enqueueing. Workers perform only runtime message-type enforcement, protecting
+custom queues and direct endpoint use without repeating expensive validation.
 
 ## Disco2 migration checklist
 

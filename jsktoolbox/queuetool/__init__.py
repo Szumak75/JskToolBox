@@ -11,6 +11,7 @@ from .control import CancellationToken, Deadline
 from .envelopes import Envelope
 from .errors import (
     BroadcastDeliveryError,
+    EndpointAlreadyRegisteredError,
     EndpointNotFoundError,
     HandlerError,
     LifecycleError,
@@ -57,6 +58,7 @@ from .workers import MessageWorker
 __all__ = [
     "Dispatcher",
     "BroadcastDeliveryError",
+    "EndpointAlreadyRegisteredError",
     "BackoffMode",
     "CancellationToken",
     "CloseableResourceProtocol",

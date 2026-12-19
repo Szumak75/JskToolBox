@@ -11,7 +11,6 @@ from enum import Enum
 from inspect import currentframe
 from threading import Lock
 from typing import (
-    Any,
     Callable,
     Dict,
     Generic,
@@ -28,8 +27,10 @@ from ..attribtool import ReadOnlyClass
 from ..basetool import BClasses
 from ..basetool import BData
 from ..raisetool import Raise
+from .messages import Message
 
 T = TypeVar("T")
+M_co = TypeVar("M_co", bound=Message, covariant=True)
 
 
 class ObservationKind(str, Enum):
@@ -49,12 +50,12 @@ class ObservationKind(str, Enum):
 
 
 @dataclass(frozen=True, slots=True)
-class Observation(BClasses):
+class Observation(BClasses, Generic[M_co]):
     """Carry one immutable QueueTool observation event.
 
     ### Attributes:
     * kind: ObservationKind - Category of the observed event.
-    * message: Any - Application message associated with the event.
+    * message: M_co - Application message associated with the event.
     * error: BaseException | None - Original failure, when applicable.
     * correlation_id: UUID | None - Request flow identifier, when available.
     """
@@ -62,7 +63,7 @@ class Observation(BClasses):
     # #[CONSTRUCTOR]############################################################
     # #[PUBLIC PROPERTIES]######################################################
     kind: ObservationKind
-    message: Any
+    message: M_co
     error: BaseException | None = None
     correlation_id: UUID | None = None
 
@@ -77,7 +78,7 @@ class Observer(Protocol):
     """
 
     # #[PUBLIC METHODS]#########################################################
-    def on_event(self, event: Observation) -> None:
+    def on_event(self, event: Observation[Message]) -> None:
         """Receive one processing observation.
 
         ### Arguments:

@@ -34,6 +34,12 @@ class EndpointNotFoundError(QueueToolError):
     # #[CONSTRUCTOR]############################################################
 
 
+class EndpointAlreadyRegisteredError(QueueToolError):
+    """Report an attempt to register an existing dispatcher endpoint."""
+
+    # #[CONSTRUCTOR]############################################################
+
+
 class MessageRejectedError(QueueToolError):
     """Report validation or transport rejection of an application message."""
 

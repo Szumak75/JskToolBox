@@ -18,6 +18,7 @@ from ..raisetool import Raise
 from .envelopes import Envelope
 from .errors import (
     BroadcastDeliveryError,
+    EndpointAlreadyRegisteredError,
     EndpointNotFoundError,
     MessageRejectedError,
     QueueClosedError,
@@ -234,14 +235,27 @@ class Dispatcher(BData):
         self._observe(Observation(ObservationKind.PUBLISHED, message))
 
     def register(self, endpoint: str, queue: EnvelopeQueue) -> None:
-        """Register or replace a named queue endpoint.
+        """Register a borrowed queue under a unique endpoint name.
 
         ### Arguments:
         * endpoint: str - Endpoint name.
         * queue: MessageQueueProtocol[Envelope[Message, object]] - Destination
           queue.
+
+        ### Raises:
+        * EndpointAlreadyRegisteredError: If the endpoint is already registered.
+
+        The dispatcher does not take ownership of ``queue`` and never closes it.
+        Callers must close the queue explicitly after unregistering it.
         """
         with self._state_lock:
+            if endpoint in self._endpoints:
+                raise Raise.error(
+                    f"Endpoint '{endpoint}' is already registered",
+                    EndpointAlreadyRegisteredError,
+                    self._c_name,
+                    currentframe(),
+                )
             self._endpoints[endpoint] = queue
 
     def request(
@@ -304,7 +318,7 @@ class Dispatcher(BData):
         return subscription
 
     def unregister(self, endpoint: str) -> None:
-        """Remove an endpoint and all subscriptions targeting it.
+        """Remove an endpoint and its subscriptions without closing its queue.
 
         ### Arguments:
         * endpoint: str - Endpoint name.
@@ -371,7 +385,7 @@ class Dispatcher(BData):
                 ) from error
 
     def _send_envelope(  # noqa: E501
-        self, endpoint: str, envelope: Envelope[Message, object]
+        self, endpoint: str, envelope: Envelope[Message, R]
     ) -> None:
         """Validate and enqueue one envelope.
 

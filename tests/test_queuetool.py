@@ -27,6 +27,7 @@ from jsktoolbox.queuetool import (
     QueueClosedError,
     QueueFullError,
     EndpointNotFoundError,
+    EndpointAlreadyRegisteredError,
     HandlerError,
     MessageRejectedError,
     Observation,
@@ -432,6 +433,52 @@ def test_dispatcher_reports_missing_and_closed_endpoints() -> None:
         dispatcher.send("missing", Greeting("hello"))
     with pytest.raises(QueueClosedError):
         dispatcher.send("worker", Greeting("hello"))
+
+
+def test_observation_supports_a_typed_message_payload() -> None:
+    event: Observation[Greeting] = Observation(
+        ObservationKind.PUBLISHED,
+        Greeting("typed"),
+    )
+
+    assert isinstance(event.message, Greeting)
+    assert event.message.text == "typed"
+
+
+def test_dispatcher_rejects_duplicate_endpoint_registration() -> None:
+    dispatcher = Dispatcher()
+    dispatcher.register("worker", MessageQueue[Envelope[Message, object]]())
+
+    with pytest.raises(EndpointAlreadyRegisteredError):
+        dispatcher.register("worker", MessageQueue[Envelope[Message, object]]())
+
+
+def test_dispatcher_unregister_does_not_close_borrowed_queue() -> None:
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
+    dispatcher.register("worker", queue)
+    dispatcher.unregister("worker")
+
+    queue.put(Envelope(Greeting("still open")))
+    assert queue.get().message.text == "still open"
+    queue.task_done()
+
+
+def test_dispatcher_validates_messages_on_publish_only() -> None:
+    validations: list[int] = []
+
+    class ValidatedGreeting(Greeting):
+        def validate(self) -> None:
+            validations.append(1)
+
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
+    dispatcher.register("worker", queue)
+    message = ValidatedGreeting("once")
+
+    dispatcher.send("worker", message)
+
+    assert len(validations) == 1
 
 
 def test_dispatcher_wraps_message_validation_failures() -> None:

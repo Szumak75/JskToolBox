@@ -247,3 +247,13 @@ has received `task_done()`.
 `Envelope[M, R]` now declares both the message type and the reply type.
 One-way queues use `Envelope[M, object]`, while request-reply integrations can
 state the concrete response type as `Envelope[M, R]`.
+
+`Observation[M]` carries the concrete application message type associated with
+an event. Dispatcher validation runs once before an envelope is enqueued;
+workers additionally validate the runtime message class before invoking a
+handler, but do not repeat domain validation.
+
+Dispatcher endpoints borrow queues supplied by the application. Registering
+an existing endpoint raises `EndpointAlreadyRegisteredError`; unregistering
+removes routing and subscriptions but does not close the queue. The
+application owns queue closure and its lifecycle.
