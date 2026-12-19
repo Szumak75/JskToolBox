@@ -19,7 +19,7 @@ from .envelopes import Envelope
 from .errors import QueueClosedError, WorkerStateError
 from .lifecycle import ShutdownPolicy
 from .observers import Observation, ObservationKind, Observer
-from .queues import MessageQueue
+from .protocols import MessageQueueProtocol
 
 M = TypeVar("M")
 _LOGGER = getLogger(__name__)
@@ -41,22 +41,29 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
     # #[CONSTRUCTOR]############################################################
     def __init__(
         self,
-        queue: MessageQueue[Envelope[M]],
+        queue: MessageQueueProtocol[Envelope[M]],
         shutdown_policy: ShutdownPolicy = ShutdownPolicy.DRAIN,
         observer: Observer | None = None,
     ) -> None:
         """Initialise a worker.
 
         ### Arguments:
-        * queue: MessageQueue[Envelope[M]] - Queue consumed by the worker.
+        * queue: MessageQueueProtocol[Envelope[M]] - Queue consumed by the worker.
         * shutdown_policy: ShutdownPolicy - Pending-message stop behavior.
         * observer: Observer | None - Optional processing observer.
         """
         Thread.__init__(self)
+        if not isinstance(queue, MessageQueueProtocol):
+            raise Raise.error(
+                "Worker queue does not implement MessageQueueProtocol",
+                TypeError,
+                self._c_name,
+                currentframe(),
+            )
         self._set_data(
             key=self.__Keys.QUEUE,
             value=queue,
-            set_default_type=MessageQueue,
+            set_default_type=None,
         )
         self._set_data(
             key=self.__Keys.SHUTDOWN_POLICY,
@@ -81,7 +88,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         return self._get_data(key=self.__Keys.OBSERVER)
 
     @property
-    def _queue(self) -> MessageQueue[Envelope[M]]:
+    def _queue(self) -> MessageQueueProtocol[Envelope[M]]:
         """Return the queue consumed by the worker."""
         queue: Optional[MessageQueue[Envelope[M]]] = self._get_data(
             key=self.__Keys.QUEUE

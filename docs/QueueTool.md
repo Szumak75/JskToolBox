@@ -97,5 +97,12 @@ Workers report `STARTED`, `PROCESSED`, and `FAILED` events through the same
 observer protocol. Observer callback failures are logged and do not terminate
 message processing.
 
+## Extension Protocols
+
+`MessageQueueProtocol` defines the queue contract required by dispatchers and
+workers. Applications may provide structurally compatible queue
+implementations without inheriting from `MessageQueue`. `Handler` defines the
+callable contract for typed application handlers.
+
 QueueTool does not define application payloads, GUI events, database messages,
 serialization, persistence, retries, or network transports.

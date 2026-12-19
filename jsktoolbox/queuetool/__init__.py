@@ -21,7 +21,7 @@ from .errors import (
 from .lifecycle import ShutdownPolicy
 from .messages import Message
 from .observers import Observation, ObservationKind, Observer
-from .protocols import Handler
+from .protocols import Handler, MessageQueueProtocol
 from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
 from .workers import MessageWorker
@@ -36,6 +36,7 @@ __all__ = [
     "MessageQueue",
     "MessageRejectedError",
     "MessageWorker",
+    "MessageQueueProtocol",
     "Observation",
     "ObservationKind",
     "Observer",

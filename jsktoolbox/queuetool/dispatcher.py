@@ -24,10 +24,10 @@ from .errors import (
 )
 from .messages import Message
 from .observers import Observation, ObservationKind, Observer
-from .queues import MessageQueue
+from .protocols import MessageQueueProtocol
 from .request_reply import ReplyChannel
 
-EnvelopeQueue = MessageQueue[Envelope[Message]]
+EnvelopeQueue = MessageQueueProtocol[Envelope[Message]]
 _LOGGER = getLogger(__name__)
 
 

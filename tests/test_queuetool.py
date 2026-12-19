@@ -13,6 +13,7 @@ from jsktoolbox.queuetool import (
     Envelope,
     Message,
     MessageQueue,
+    MessageQueueProtocol,
     MessageWorker,
     QueueClosedError,
     QueueFullError,
@@ -24,6 +25,7 @@ from jsktoolbox.queuetool import (
     ShutdownPolicy,
     RequestTimeoutError,
     ReplyChannel,
+    Handler,
 )
 
 
@@ -69,6 +71,16 @@ def test_queue_rejects_unregistered_instance_attributes() -> None:
 
     with pytest.raises(AttributeError):
         queue.unregistered_state = 1  # type: ignore[attr-defined]
+
+
+def test_queue_and_handler_follow_public_protocols() -> None:
+    queue: MessageQueue[int] = MessageQueue()
+
+    def handler(message: int) -> str:
+        return str(message)
+
+    assert isinstance(queue, MessageQueueProtocol)
+    assert isinstance(handler, Handler)
 
 
 def test_bounded_queue_reports_full_state() -> None:

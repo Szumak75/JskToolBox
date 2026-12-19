@@ -77,6 +77,7 @@ from jsktoolbox.queuetool import (
     Handler,
     Message,
     MessageQueue,
+    MessageQueueProtocol,
     MessageWorker,
     Observation,
     ObservationKind,

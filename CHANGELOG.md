@@ -31,6 +31,7 @@ Allowed types:
 - `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 - `feat: add typed QueueTool delivery and worker lifecycle observations`
 - `feat: add correlation identifiers to QueueTool request-reply operations`
+- `feat: add public QueueTool queue and handler extension protocols`
 
 ### Test
 
@@ -39,6 +40,7 @@ Allowed types:
 - `test: cover QueueTool shutdown, observer isolation, and blocking queue closure`
 - `test: cover QueueTool publication, rejection, and worker lifecycle observations`
 - `test: cover QueueTool request-reply correlation identifiers`
+- `test: cover QueueTool structural queue and handler protocols`
 
 ### Fixes
 
