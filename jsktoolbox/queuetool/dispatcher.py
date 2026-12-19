@@ -289,12 +289,22 @@ class Dispatcher(BData):
             raise
         except (EndpointNotFoundError, QueueClosedError) as error:
             self._observe(
-                Observation(ObservationKind.REJECTED, envelope.message, error)
+                Observation(
+                    ObservationKind.REJECTED,
+                    envelope.message,
+                    error,
+                    envelope.correlation_id,
+                )
             )
             raise
         except Exception as error:
             self._observe(
-                Observation(ObservationKind.REJECTED, envelope.message, error)
+                Observation(
+                    ObservationKind.REJECTED,
+                    envelope.message,
+                    error,
+                    envelope.correlation_id,
+                )
             )
             raise Raise.error(
                 "Message was rejected",
@@ -302,7 +312,13 @@ class Dispatcher(BData):
                 self._c_name,
                 currentframe(),
             ) from error
-        self._observe(Observation(ObservationKind.PUBLISHED, envelope.message))
+        self._observe(
+            Observation(
+                ObservationKind.PUBLISHED,
+                envelope.message,
+                correlation_id=envelope.correlation_id,
+            )
+        )
 
     def _validate_message(self, message: Message) -> None:
         """Validate one message and preserve a stable public error type.

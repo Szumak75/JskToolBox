@@ -104,5 +104,18 @@ workers. Applications may provide structurally compatible queue
 implementations without inheriting from `MessageQueue`. `Handler` defines the
 callable contract for typed application handlers.
 
+## Consumer Integration
+
+Consuming projects should provide an adapter around `Dispatcher`,
+`MessageQueueProtocol`, and `MessageWorker`. The adapter owns domain message
+types, endpoint names, worker construction, and shutdown policy. QueueTool
+does not depend on the consuming project's database, GUI, network transport,
+or payload format.
+
+The integration boundary should be tested independently for direct delivery,
+request-reply, shared work queues, correlation identifiers, and worker
+shutdown. Existing communication mechanisms should remain isolated until
+behavioral parity has been verified.
+
 QueueTool does not define application payloads, GUI events, database messages,
 serialization, persistence, retries, or network transports.

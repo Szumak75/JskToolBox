@@ -41,6 +41,11 @@ Allowed types:
 - `test: cover QueueTool publication, rejection, and worker lifecycle observations`
 - `test: cover QueueTool request-reply correlation identifiers`
 - `test: cover QueueTool structural queue and handler protocols`
+- `test: cover consuming-project adapter routing and lifecycle boundaries`
+
+### Fixes
+
+- `fix: validate QueueTool integration boundaries with direct, shared, and request-reply scenarios`
 
 ### Fixes
 
