@@ -28,10 +28,12 @@ Allowed types:
 ### Features
 
 - `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
+- `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 
 ### Test
 
 - `test: cover mouse-wheel binding propagation and scroll-event handling for vertical scrolled frames`
+- `test: cover QueueTool message validation, FIFO queues, routing, worker lifecycle, and request timeouts`
 
 ## [1.2.13]
 

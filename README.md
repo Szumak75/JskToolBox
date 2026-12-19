@@ -35,6 +35,12 @@ module-by-module guides; the sections below highlight the available references.
   [NetAddressTool IPv4 Readme](https://github.com/Szumak75/JskToolBox/blob/1.3.0/docs/NetAddressTool4.md)  
   [NetAddressTool IPv6 Readme](https://github.com/Szumak75/JskToolBox/blob/1.3.0/docs/NetAddressTool6.md)
 
+## Thread Communication
+
+- **QueueTool** – typed in-process message queues, type-based routing, worker
+  lifecycle management, and request-reply communication
+  [QueueTool Readme](docs/QueueTool.md)
+
 ## Tkinter
 
 - **TkTool** – Tk mixins, layout helpers, clipboard adapters, and reusable widgets (excluding the unreliable `_TkClip`)  

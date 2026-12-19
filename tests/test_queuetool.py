@@ -1,0 +1,226 @@
+"""Tests for QueueTool's first implementation slice."""
+
+from dataclasses import dataclass
+from queue import Empty
+from threading import Event
+from time import monotonic
+
+import pytest
+
+from jsktoolbox.queuetool import (
+    Dispatcher,
+    Envelope,
+    Message,
+    MessageQueue,
+    MessageWorker,
+    QueueClosedError,
+    QueueFullError,
+    EndpointNotFoundError,
+    HandlerError,
+    MessageRejectedError,
+    ShutdownPolicy,
+    RequestTimeoutError,
+    ReplyChannel,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Greeting(Message):
+    """Neutral message used by the QueueTool tests."""
+
+    text: str
+
+
+def test_message_validate_and_envelope_metadata() -> None:
+    message = Greeting("hello")
+    message.validate()
+    envelope = Envelope(message)
+
+    assert envelope.message is message
+    assert envelope.message_id
+    assert envelope.correlation_id is None
+    assert envelope.reply_to is None
+
+
+def test_queue_preserves_fifo_and_rejects_after_close() -> None:
+    queue: MessageQueue[int] = MessageQueue()
+    queue.put(1)
+    queue.put(2)
+    queue.close()
+
+    assert queue.get() == 1
+    queue.task_done()
+    assert queue.get() == 2
+    queue.task_done()
+    with pytest.raises(QueueClosedError) as closed_error:
+        queue.put(3)
+    assert "MessageQueue" in str(closed_error.value)
+    assert "line:" in str(closed_error.value)
+    with pytest.raises(QueueClosedError):
+        queue.get(timeout=0.01)
+    queue.join()
+
+
+def test_queue_rejects_unregistered_instance_attributes() -> None:
+    queue: MessageQueue[int] = MessageQueue()
+
+    with pytest.raises(AttributeError):
+        queue.unregistered_state = 1  # type: ignore[attr-defined]
+
+
+def test_bounded_queue_reports_full_state() -> None:
+    queue: MessageQueue[int] = MessageQueue(maxsize=1)
+    queue.put(1)
+
+    with pytest.raises(QueueFullError):
+        queue.put(2, timeout=0)
+
+
+def test_dispatcher_sends_and_publishes_by_message_type() -> None:
+    dispatcher = Dispatcher()
+    direct: MessageQueue[Envelope[Message]] = MessageQueue()
+    first: MessageQueue[Envelope[Message]] = MessageQueue()
+    second: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("direct", direct)
+    dispatcher.register("first", first)
+    dispatcher.register("second", second)
+    dispatcher.subscribe(Greeting, "first")
+    dispatcher.subscribe(Greeting, "second")
+
+    message = Greeting("hello")
+    dispatcher.send("direct", message)
+    dispatcher.publish(message)
+
+    assert direct.get().message is message
+    assert first.get().message is message
+    assert second.get().message is message
+
+
+def test_dispatcher_reports_missing_and_closed_endpoints() -> None:
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+    queue.close()
+
+    with pytest.raises(EndpointNotFoundError):
+        dispatcher.send("missing", Greeting("hello"))
+    with pytest.raises(QueueClosedError):
+        dispatcher.send("worker", Greeting("hello"))
+
+
+def test_dispatcher_wraps_message_validation_failures() -> None:
+    class InvalidMessage(Message):
+        def validate(self) -> None:
+            raise ValueError("invalid")
+
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+
+    with pytest.raises(MessageRejectedError):
+        dispatcher.send("worker", InvalidMessage())
+
+
+def test_subscription_can_be_removed() -> None:
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("listener", queue)
+    subscription = dispatcher.subscribe(Greeting, "listener")
+    dispatcher.unsubscribe(subscription)
+
+    dispatcher.publish(Greeting("ignored"))
+
+    with pytest.raises(Empty):
+        queue.get(timeout=0.01)
+
+
+def test_worker_processes_messages_and_drains_on_stop() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    processed: list[str] = []
+    finished = Event()
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            processed.append(message.text)
+            if len(processed) == 2:
+                finished.set()
+
+    worker = Worker(queue)
+    worker.start()
+    queue.put(Envelope(Greeting("one")))
+    queue.put(Envelope(Greeting("two")))
+    assert finished.wait(1)
+    worker.request_stop()
+    worker.join(1)
+
+    assert processed == ["one", "two"]
+    assert not worker.is_alive()
+
+
+def test_worker_can_discard_pending_messages() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    processed: list[str] = []
+    started = Event()
+    release = Event()
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            processed.append(message.text)
+            started.set()
+            release.wait(1)
+
+    worker = Worker(queue, shutdown_policy=ShutdownPolicy.DISCARD)
+    queue.put(Envelope(Greeting("one")))
+    queue.put(Envelope(Greeting("two")))
+    worker.start()
+    assert started.wait(1)
+    worker.request_stop()
+    release.set()
+    worker.join(1)
+
+    assert processed == ["one"]
+    assert not worker.is_alive()
+
+
+def test_request_reply_returns_handler_result() -> None:
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> str:
+            return message.text.upper()
+
+    worker = Worker(queue)
+    worker.start()
+    result = dispatcher.request("worker", Greeting("hello"), timeout=1)
+    assert result == "HELLO"
+    worker.request_stop()
+    worker.join(1)
+
+
+def test_request_reply_reports_handler_failure() -> None:
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> str:
+            raise ValueError(message.text)
+
+    worker = Worker(queue)
+    worker.start()
+    with pytest.raises(HandlerError):
+        dispatcher.request("worker", Greeting("failure"), timeout=1)
+    worker.request_stop()
+    worker.join(1)
+
+
+def test_reply_channel_times_out_explicitly() -> None:
+    channel: ReplyChannel[str] = ReplyChannel()
+    started = monotonic()
+
+    with pytest.raises(RequestTimeoutError):
+        channel.wait(timeout=0.01)
+
+    assert monotonic() - started < 1

@@ -63,6 +63,23 @@ from jsktoolbox.logstool.queue import LoggerQueue
 from jsktoolbox.logstool.formatters import LogFormatterTime
 from jsktoolbox.logstool.engines import LoggerEngineFile
 from jsktoolbox.logstool.logs import LoggerClient
+
+```
+
+---
+
+## queuetool
+
+```python
+from jsktoolbox.queuetool import (
+    Dispatcher,
+    Envelope,
+    Message,
+    MessageQueue,
+    MessageWorker,
+    ReplyChannel,
+    ShutdownPolicy,
+)
 ```
 
 ---
