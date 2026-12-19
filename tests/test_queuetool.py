@@ -34,6 +34,8 @@ from jsktoolbox.queuetool import (
     ReplyChannel,
     RetryPolicy,
     BackoffMode,
+    Failure,
+    Success,
     Handler,
     LifecycleCoordinator,
     LifecycleError,
@@ -251,6 +253,26 @@ def test_retry_policy_honors_deadline_before_next_attempt() -> None:
         policy.execute(operation, deadline=Deadline(0))
 
     assert attempts == 1
+
+
+def test_result_success_exposes_value_and_rejects_failure_access() -> None:
+    result = Success[int, str](42)
+
+    assert result.is_success
+    assert not result.is_failure
+    assert result.unwrap() == 42
+    with pytest.raises(ValueError):
+        result.unwrap_error()
+
+
+def test_result_failure_exposes_error_and_rejects_value_access() -> None:
+    result = Failure[int, str]("not found")
+
+    assert result.is_failure
+    assert not result.is_success
+    assert result.unwrap_error() == "not found"
+    with pytest.raises(ValueError):
+        result.unwrap()
 
 
 def test_queue_rejects_unregistered_instance_attributes() -> None:

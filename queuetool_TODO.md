@@ -38,6 +38,8 @@ The following universal library work has been completed:
   and grouped start/stop/join operations.
 - [x] Opt-in retry policy with retryable exception filtering, fixed/exponential
   backoff, jitter, deadlines and exhaustion callback.
+- [x] Generic `Result`, `Success` and `Failure` values independent of QueueTool
+  transport.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -407,7 +409,7 @@ worker or queue. A policy may define:
 The caller must explicitly opt in because retries are unsafe for non-idempotent
 operations.
 
-### [ ] Provide generic result and failure transport types
+### [x] Provide generic result and failure transport types
 
 Consider typed `Result`, `Success` and `Failure` abstractions for APIs that
 must return either a value or a controlled failure without using a universal

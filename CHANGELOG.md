@@ -34,6 +34,7 @@ Allowed types:
 - `feat: add cancellable monotonic periodic tasks with fixed-rate scheduling`
 - `feat: add dependency-aware named lifecycle component registry`
 - `feat: add opt-in retry policies with fixed and exponential backoff`
+- `feat: add generic Success, Failure and Result value types`
 - `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
 - `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 - `feat: add typed QueueTool delivery and worker lifecycle observations`

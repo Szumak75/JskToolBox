@@ -193,6 +193,13 @@ supports retryable exception classes, fixed or exponential backoff, delay
 ceilings, jitter, total `Deadline` limits and an exhaustion callback. It does
 not retry implicitly inside queues or workers.
 
+## Result Values
+
+`Success[T]` and `Failure[E]` provide a typed result boundary for APIs that
+prefer controlled failures over universal dictionaries. `unwrap()` and
+`unwrap_error()` make invalid access explicit and raise `ValueError`; ordinary
+exceptions remain appropriate when exceptional control flow is intended.
+
 ## Lifecycle Contract
 
 `LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`
