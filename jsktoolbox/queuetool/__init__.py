@@ -43,11 +43,13 @@ from .periodic import (
 )
 from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
+from .retry import BackoffMode, RetryPolicy
 from .workers import MessageWorker
 
 __all__ = [
     "Dispatcher",
     "BroadcastDeliveryError",
+    "BackoffMode",
     "CancellationToken",
     "CloseableResourceProtocol",
     "Deadline",
@@ -76,6 +78,7 @@ __all__ = [
     "QueueFullError",
     "QueueToolError",
     "ReplyChannel",
+    "RetryPolicy",
     "RequestTimeoutError",
     "ShutdownPolicy",
     "Subscription",

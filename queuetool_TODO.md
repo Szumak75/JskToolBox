@@ -36,6 +36,8 @@ The following universal library work has been completed:
   cancellation, exception policy and completion notification.
 - [x] Named lifecycle registry with dependency ordering, duplicate detection
   and grouped start/stop/join operations.
+- [x] Opt-in retry policy with retryable exception filtering, fixed/exponential
+  backoff, jitter, deadlines and exhaustion callback.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -390,7 +392,7 @@ Consider a generic registry for named running components. It should support:
 The registry must not become a global singleton. Ownership should remain with
 the consuming application.
 
-### [ ] Provide reusable retry and backoff policies
+### [x] Provide reusable retry and backoff policies
 
 Add standalone policy objects rather than embedding retry behavior into every
 worker or queue. A policy may define:

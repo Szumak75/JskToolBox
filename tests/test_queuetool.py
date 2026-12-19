@@ -32,6 +32,8 @@ from jsktoolbox.queuetool import (
     ShutdownPolicy,
     RequestTimeoutError,
     ReplyChannel,
+    RetryPolicy,
+    BackoffMode,
     Handler,
     LifecycleCoordinator,
     LifecycleError,
@@ -183,6 +185,72 @@ def test_periodic_task_supports_fixed_rate_and_validation() -> None:
         PeriodicTask(lambda: None, interval=0)
     with pytest.raises(ValueError):
         PeriodicTask(lambda: None, interval=1, initial_delay=-1)
+
+
+def test_retry_policy_retries_selected_failures_and_returns_result() -> None:
+    attempts = 0
+    exhausted: list[BaseException] = []
+
+    def operation() -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise ValueError("temporary")
+        return "done"
+
+    policy = RetryPolicy(
+        max_attempts=3,
+        retryable_exceptions=(ValueError,),
+        base_delay=0,
+        on_exhausted=exhausted.append,
+    )
+
+    assert policy.execute(operation) == "done"
+    assert attempts == 3
+    assert exhausted == []
+
+
+def test_retry_policy_preserves_non_retryable_failure_and_notifies() -> None:
+    exhausted: list[BaseException] = []
+    policy = RetryPolicy(
+        max_attempts=4,
+        retryable_exceptions=(ValueError,),
+        on_exhausted=exhausted.append,
+    )
+
+    with pytest.raises(TypeError):
+        policy.execute(lambda: (_ for _ in ()).throw(TypeError("fatal")))
+
+    assert len(exhausted) == 1
+    assert isinstance(exhausted[0], TypeError)
+
+
+def test_retry_policy_calculates_exponential_capped_backoff() -> None:
+    policy = RetryPolicy(
+        max_attempts=4,
+        backoff_mode=BackoffMode.EXPONENTIAL,
+        base_delay=0.1,
+        max_delay=0.25,
+    )
+
+    assert policy.delay(1) == 0.1
+    assert policy.delay(2) == 0.2
+    assert policy.delay(3) == 0.25
+
+
+def test_retry_policy_honors_deadline_before_next_attempt() -> None:
+    attempts = 0
+    policy = RetryPolicy(max_attempts=3, base_delay=1)
+
+    def operation() -> None:
+        nonlocal attempts
+        attempts += 1
+        raise ValueError("temporary")
+
+    with pytest.raises(ValueError):
+        policy.execute(operation, deadline=Deadline(0))
+
+    assert attempts == 1
 
 
 def test_queue_rejects_unregistered_instance_attributes() -> None:

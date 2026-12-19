@@ -186,6 +186,13 @@ It supports fixed-delay and fixed-rate scheduling, an initial delay,
 `LifecycleRegistry` provides named component grouping with dependency-aware
 startup, duplicate-name detection, reverse shutdown and grouped joining.
 
+## Retry Policies
+
+`RetryPolicy` is an explicit opt-in executor for transient operations. It
+supports retryable exception classes, fixed or exponential backoff, delay
+ceilings, jitter, total `Deadline` limits and an exhaustion callback. It does
+not retry implicitly inside queues or workers.
+
 ## Lifecycle Contract
 
 `LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`
