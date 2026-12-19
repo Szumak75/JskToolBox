@@ -9,6 +9,7 @@ Purpose: Expose processing outcomes without changing delivery semantics.
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol, runtime_checkable
+from uuid import UUID
 
 from ..basetool import BClasses
 
@@ -33,6 +34,7 @@ class Observation(BClasses):
     kind: ObservationKind
     message: Any
     error: BaseException | None = None
+    correlation_id: UUID | None = None
 
 
 @runtime_checkable

@@ -89,7 +89,9 @@ worker.join()
 
 `Dispatcher.request()` sends a message and waits for the value returned by the
 worker handler. A missing response raises `RequestTimeoutError`; handler
-failures are reported as `HandlerError`.
+failures are reported as `HandlerError`. Each request receives a UUID
+correlation identifier, available through the request `Envelope` and its
+`ReplyChannel`.
 
 Workers report `STARTED`, `PROCESSED`, and `FAILED` events through the same
 observer protocol. Observer callback failures are logged and do not terminate

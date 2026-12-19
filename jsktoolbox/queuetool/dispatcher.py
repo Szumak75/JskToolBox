@@ -177,8 +177,16 @@ class Dispatcher(BData):
         ### Returns:
         Any - Value returned by the endpoint handler.
         """
-        channel: ReplyChannel[Any] = ReplyChannel()
-        self._send_envelope(endpoint, Envelope(message, reply_to=channel))
+        correlation_id = uuid4()
+        channel: ReplyChannel[Any] = ReplyChannel(correlation_id)
+        self._send_envelope(
+            endpoint,
+            Envelope(
+                message,
+                correlation_id=correlation_id,
+                reply_to=channel,
+            ),
+        )
         return channel.wait(timeout)
 
     def send(self, endpoint: str, message: Message) -> None:

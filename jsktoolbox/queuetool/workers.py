@@ -164,16 +164,33 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             except QueueClosedError:
                 return
             try:
-                self._observe(Observation(ObservationKind.STARTED, envelope.message))
+                self._observe(
+                    Observation(
+                        ObservationKind.STARTED,
+                        envelope.message,
+                        correlation_id=envelope.correlation_id,
+                    )
+                )
                 result = self.handle(envelope.message)
                 if envelope.reply_to is not None:
                     envelope.reply_to.reply(result)
-                self._observe(Observation(ObservationKind.PROCESSED, envelope.message))
+                self._observe(
+                    Observation(
+                        ObservationKind.PROCESSED,
+                        envelope.message,
+                        correlation_id=envelope.correlation_id,
+                    )
+                )
             except BaseException as error:
                 if envelope.reply_to is not None:
                     envelope.reply_to.fail(error)
                 self._observe(
-                    Observation(ObservationKind.FAILED, envelope.message, error)
+                    Observation(
+                        ObservationKind.FAILED,
+                        envelope.message,
+                        error,
+                        envelope.correlation_id,
+                    )
                 )
             finally:
                 self._queue.task_done()

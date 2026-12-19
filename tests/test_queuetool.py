@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from queue import Empty
 from threading import Event, Thread
 from time import monotonic
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -261,12 +262,13 @@ def test_observer_failure_does_not_stop_worker() -> None:
 
 def test_worker_observes_start_success_and_failure() -> None:
     queue: MessageQueue[Envelope[Message]] = MessageQueue()
-    events: list[ObservationKind] = []
+    events: list[Observation] = []
     finished = Event()
+    correlation_id = uuid4()
 
     class Collector:
         def on_event(self, event: Observation) -> None:
-            events.append(event.kind)
+            events.append(event)
             if len(events) == 4:
                 finished.set()
 
@@ -277,18 +279,20 @@ def test_worker_observes_start_success_and_failure() -> None:
 
     worker = Worker(queue, observer=Collector())
     worker.start()
-    queue.put(Envelope(Greeting("success")))
+    queue.put(Envelope(Greeting("success"), correlation_id=correlation_id))
     queue.put(Envelope(Greeting("failure")))
     assert finished.wait(1)
     worker.request_stop()
     worker.join(1)
 
-    assert events == [
+    assert [event.kind for event in events] == [
         ObservationKind.STARTED,
         ObservationKind.PROCESSED,
         ObservationKind.STARTED,
         ObservationKind.FAILED,
     ]
+    assert events[0].correlation_id == correlation_id
+    assert events[1].correlation_id == correlation_id
     assert not worker.is_alive()
 
 
@@ -332,6 +336,21 @@ def test_request_reply_returns_handler_result() -> None:
     assert result == "HELLO"
     worker.request_stop()
     worker.join(1)
+
+
+def test_request_reply_propagates_correlation_id() -> None:
+    dispatcher = Dispatcher()
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+
+    with pytest.raises(RequestTimeoutError):
+        dispatcher.request("worker", Greeting("hello"), timeout=0)
+
+    envelope = queue.get(timeout=1)
+    assert isinstance(envelope.correlation_id, UUID)
+    assert envelope.reply_to is not None
+    assert envelope.reply_to.correlation_id == envelope.correlation_id
+    queue.task_done()
 
 
 def test_request_reply_reports_handler_failure() -> None:

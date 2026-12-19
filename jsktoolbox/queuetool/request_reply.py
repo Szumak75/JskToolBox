@@ -9,6 +9,7 @@ Purpose: Provide typed replies and explicit timeout behavior.
 from queue import Empty, Full, Queue
 from inspect import currentframe
 from typing import Generic, Optional, Tuple, TypeVar
+from uuid import UUID
 
 from ..attribtool import ReadOnlyClass
 from ..basetool import BData
@@ -27,11 +28,21 @@ class ReplyChannel(BData, Generic[R]):
         """Immutable keys for reply channel state."""
 
         # #[CONSTANTS]##########################################################
+        CORRELATION_ID: str = "__correlation_id__"
         QUEUE: str = "__queue__"
 
     # #[CONSTRUCTOR]############################################################
-    def __init__(self) -> None:
-        """Initialise an empty reply channel."""
+    def __init__(self, correlation_id: UUID | None = None) -> None:
+        """Initialise an empty reply channel.
+
+        ### Arguments:
+        * correlation_id: UUID | None - Request correlation identifier.
+        """
+        self._set_data(
+            key=self.__Keys.CORRELATION_ID,
+            value=correlation_id,
+            set_default_type=Optional[UUID],
+        )
         self._set_data(
             key=self.__Keys.QUEUE,
             value=Queue(maxsize=1),
@@ -39,6 +50,11 @@ class ReplyChannel(BData, Generic[R]):
         )
 
     # #[PROTECTED PROPERTIES]###################################################
+    @property
+    def _correlation_id(self) -> Optional[UUID]:
+        """Return the request correlation identifier."""
+        return self._get_data(key=self.__Keys.CORRELATION_ID)
+
     @property
     def _queue(self) -> Queue[ReplyValue]:
         """Return the reply queue or report invalid state."""
@@ -53,6 +69,12 @@ class ReplyChannel(BData, Generic[R]):
                 currentframe(),
             )
         return queue
+
+    # #[PUBLIC PROPERTIES]######################################################
+    @property
+    def correlation_id(self) -> UUID | None:
+        """Return the request correlation identifier."""
+        return self._correlation_id
 
     # #[PUBLIC METHODS]#########################################################
     def fail(self, error: BaseException) -> None:
