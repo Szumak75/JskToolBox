@@ -27,7 +27,7 @@ from .observers import Observation, ObservationKind, Observer
 from .protocols import DiagnosticSink, MessageQueueProtocol
 from .request_reply import ReplyChannel
 
-EnvelopeQueue = MessageQueueProtocol[Envelope[Message]]
+EnvelopeQueue = MessageQueueProtocol[Envelope[Message, object]]
 R = TypeVar("R")
 
 
@@ -238,7 +238,8 @@ class Dispatcher(BData):
 
         ### Arguments:
         * endpoint: str - Endpoint name.
-        * queue: MessageQueueProtocol[Envelope[Message]] - Destination queue.
+        * queue: MessageQueueProtocol[Envelope[Message, object]] - Destination
+          queue.
         """
         with self._state_lock:
             self._endpoints[endpoint] = queue
@@ -370,7 +371,7 @@ class Dispatcher(BData):
                 ) from error
 
     def _send_envelope(  # noqa: E501
-        self, endpoint: str, envelope: Envelope[Message]
+        self, endpoint: str, envelope: Envelope[Message, object]
     ) -> None:
         """Validate and enqueue one envelope.
 
@@ -380,7 +381,7 @@ class Dispatcher(BData):
 
         ### Arguments:
         * endpoint: str - Destination endpoint name.
-        * envelope: Envelope[Message] - Transport envelope to enqueue.
+        * envelope: Envelope[Message, object] - Transport envelope to enqueue.
         """
         try:
             self._validate_message(envelope.message)

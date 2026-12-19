@@ -37,7 +37,7 @@ class ApplicationWorker(MessageWorker[WorkRequest]):
 
     def __init__(
         self,
-        queue: MessageQueue[Envelope[WorkRequest]],
+        queue: MessageQueue[Envelope[WorkRequest, object]],
         results: list[int],
         results_lock: Lock,
         finished: Event,
@@ -46,7 +46,7 @@ class ApplicationWorker(MessageWorker[WorkRequest]):
         """Initialise an application worker.
 
         ### Arguments:
-        * queue: MessageQueue[Envelope[WorkRequest]] - Worker queue.
+        * queue: MessageQueue[Envelope[WorkRequest, object]] - Worker queue.
         * results: list[int] - Shared application result storage.
         * results_lock: Lock - Lock protecting result storage.
         * finished: Event - Event set after the expected work completes.
@@ -116,7 +116,7 @@ class ConsumerAdapter:
 
     def __init__(self, observer: Observer | None = None) -> None:
         """Initialise the adapter and its application worker."""
-        self.queue: MessageQueue[Envelope[WorkRequest]] = MessageQueue()
+        self.queue: MessageQueue[Envelope[WorkRequest, object]] = MessageQueue()
         self.dispatcher = Dispatcher(observer=observer)
         self.results: list[int] = []
         self._results_lock = Lock()
@@ -177,7 +177,7 @@ def test_consumer_adapter_preserves_request_reply_boundary() -> None:
 
 
 def test_shared_work_queue_distributes_application_requests() -> None:
-    queue: MessageQueue[Envelope[WorkRequest]] = MessageQueue()
+    queue: MessageQueue[Envelope[WorkRequest, object]] = MessageQueue()
     results: list[int] = []
     results_lock = Lock()
     finished = Event()

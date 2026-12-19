@@ -47,7 +47,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
     # #[CONSTRUCTOR]############################################################
     def __init__(
         self,
-        queue: MessageQueueProtocol[Envelope[M]],
+        queue: MessageQueueProtocol[Envelope[M, object]],
         shutdown_policy: ShutdownPolicy = ShutdownPolicy.DRAIN,
         observer: Observer | None = None,
         diagnostic_sink: DiagnosticSink | None = None,
@@ -56,7 +56,8 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         """Initialise a worker.
 
         ### Arguments:
-        * queue: MessageQueueProtocol[Envelope[M]] - Queue consumed by the worker.
+        * queue: MessageQueueProtocol[Envelope[M, object]] - Queue consumed by
+          the worker.
         * shutdown_policy: ShutdownPolicy - Pending-message stop behavior.
         * observer: Observer | None - Optional processing observer.
         * diagnostic_sink: DiagnosticSink | None - Optional external
@@ -148,16 +149,16 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         return self._get_data(key=self.__Keys.MESSAGE_TYPE)
 
     @property
-    def _queue(self) -> MessageQueueProtocol[Envelope[M]]:
+    def _queue(self) -> MessageQueueProtocol[Envelope[M, object]]:
         """Return the queue consumed by the worker.
 
         ### Returns:
-        MessageQueueProtocol[Envelope[M]] - Worker input queue.
+        MessageQueueProtocol[Envelope[M, object]] - Worker input queue.
 
         ### Raises:
         * ValueError: If internal state was not initialized.
         """
-        queue: Optional[MessageQueueProtocol[Envelope[M]]] = self._get_data(
+        queue: Optional[MessageQueueProtocol[Envelope[M, object]]] = self._get_data(
             key=self.__Keys.QUEUE
         )
         if queue is None:

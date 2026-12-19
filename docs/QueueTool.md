@@ -243,3 +243,7 @@ failures in `LifecycleError`.
 closure while completing work already accepted. `MessageQueue.wait_closed()`
 returns `True` only after `close()` has been called and every accepted item
 has received `task_done()`.
+
+`Envelope[M, R]` now declares both the message type and the reply type.
+One-way queues use `Envelope[M, object]`, while request-reply integrations can
+state the concrete response type as `Envelope[M, R]`.

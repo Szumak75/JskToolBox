@@ -79,23 +79,17 @@ The current API still requires integration work before it can preserve all
 existing behavior:
 
 1. Existing Disco2 workers use message-owned reply queues and often produce
-   explicit response messages. QueueTool request-reply currently assumes that
-   `MessageWorker.handle()` returns the reply value.
+   explicit response messages. The adapter must map that behavior to the
+   typed QueueTool reply-channel model.
 2. Existing Disco2 lifecycle code uses project-specific `start`, `stop`,
-   sentinel and polling behavior. QueueTool currently exposes only the worker
-   `request_stop` path and does not provide a complete compatibility lifecycle.
+   sentinel and polling behavior. Those calls still require an adapter around
+   the generic QueueTool lifecycle protocol.
 3. Tkinter polling and GUI-thread handoff are outside QueueTool and require an
    adapter in Disco2.
-4. QueueTool's generic type parameters do not enforce the accepted message type
-   at runtime. A worker can receive an envelope containing an unexpected
-   message unless the consuming worker adds validation.
-5. Broadcast delivery is not transactional. If one subscription queue rejects a
-   message, later subscribers may not receive it.
-6. `REJECT_AND_DRAIN` currently has the same behavior as `DRAIN`; the distinction
-   is only documentary.
-7. A request timeout does not cancel the request or prevent a later reply from
-   being published to the channel.
-8. The current error and observer behavior needs a precise compatibility policy
+4. QueueTool's broadcast delivery is not transactional. If one subscription
+   queue rejects a message, the others may still receive it; the aggregated
+   failure must be handled by the consuming application.
+5. The current error and observer behavior needs a precise compatibility policy
    for logging, propagation and shutdown.
 
 ## Priority 0 — Required before migration
@@ -125,17 +119,16 @@ Choose one supported migration model:
 The selected model must preserve typed response objects and current timeout
 behavior. A generic `Any` result must not become the permanent public contract.
 
-### [ ] Define worker message-type enforcement
+### [x] Define worker message-type enforcement
 
-Add an explicit way to restrict a worker to one message type or a declared
-message-type tuple. Invalid messages should produce a clear
-`MessageRejectedError` or `HandlerError`, be observable, and always complete
-queue task accounting.
+`MessageWorker[M]` validates the runtime message type before invoking the
+handler. Invalid messages produce a clear `HandlerError`, are observable, and
+always complete queue task accounting.
 
 Static `Generic[M]` typing alone is not sufficient because the current
 application routes messages dynamically at runtime.
 
-### [ ] Define lifecycle compatibility
+### [x] Define lifecycle compatibility
 
 Document and implement the complete lifecycle expected by consumers:
 
@@ -148,10 +141,10 @@ Document and implement the complete lifecycle expected by consumers:
 - behavior when a handler is still running;
 - behavior when a request is pending during shutdown.
 
-The migration must not leave callers blocked or silently lose messages that
-the current application deliberately drains.
+The generic lifecycle behavior is implemented and covered by tests. Mapping
+Disco2-specific lifecycle calls remains the responsibility of its adapter.
 
-### [ ] Define broadcast failure semantics
+### [x] Define broadcast failure semantics
 
 Specify what happens when one subscription fails during `publish()`:
 
@@ -160,8 +153,9 @@ Specify what happens when one subscription fails during `publish()`:
 - retry failed deliveries;
 - use a durable or dead-letter mechanism later.
 
-The chosen behavior must be observable. The dispatcher must not imply
-all-subscriber delivery when only partial delivery occurred.
+QueueTool attempts every subscriber and raises an aggregated
+`BroadcastDeliveryError` when one or more deliveries fail. The result remains
+observable and does not imply all-subscriber delivery after partial failure.
 
 ## Priority 1 — Required for a robust replacement
 
@@ -223,7 +217,7 @@ failure.
 
 `DiagnosticSink` appears twice in `queuetool.__all__`. Remove the duplicate.
 
-### [ ] Review `Envelope` reply typing
+### [x] Review `Envelope` reply typing
 
 The envelope currently uses a generic `R` for `reply_to`, while dispatcher
 operations expose `Any` in the request path. Align the generic parameters so

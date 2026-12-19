@@ -387,9 +387,9 @@ def test_bounded_queue_reports_full_state() -> None:
 
 def test_dispatcher_sends_and_publishes_by_message_type() -> None:
     dispatcher = Dispatcher()
-    direct: MessageQueue[Envelope[Message]] = MessageQueue()
-    first: MessageQueue[Envelope[Message]] = MessageQueue()
-    second: MessageQueue[Envelope[Message]] = MessageQueue()
+    direct: MessageQueue[Envelope[Message, object]] = MessageQueue()
+    first: MessageQueue[Envelope[Message, object]] = MessageQueue()
+    second: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("direct", direct)
     dispatcher.register("first", first)
     dispatcher.register("second", second)
@@ -407,8 +407,8 @@ def test_dispatcher_sends_and_publishes_by_message_type() -> None:
 
 def test_dispatcher_attempts_all_broadcast_subscribers() -> None:
     dispatcher = Dispatcher()
-    rejected: MessageQueue[Envelope[Message]] = MessageQueue()
-    accepted: MessageQueue[Envelope[Message]] = MessageQueue()
+    rejected: MessageQueue[Envelope[Message, object]] = MessageQueue()
+    accepted: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("rejected", rejected)
     dispatcher.register("accepted", accepted)
     dispatcher.subscribe(Greeting, "rejected")
@@ -424,7 +424,7 @@ def test_dispatcher_attempts_all_broadcast_subscribers() -> None:
 
 def test_dispatcher_reports_missing_and_closed_endpoints() -> None:
     dispatcher = Dispatcher()
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
     queue.close()
 
@@ -440,7 +440,7 @@ def test_dispatcher_wraps_message_validation_failures() -> None:
             raise ValueError("invalid")
 
     dispatcher = Dispatcher()
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
 
     with pytest.raises(MessageRejectedError) as error:
@@ -461,7 +461,7 @@ def test_dispatcher_observes_publication_and_rejection() -> None:
             raise ValueError("invalid")
 
     dispatcher = Dispatcher(observer=Collector())
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
 
     dispatcher.send("worker", Greeting("accepted"))
@@ -473,7 +473,7 @@ def test_dispatcher_observes_publication_and_rejection() -> None:
 
 def test_subscription_can_be_removed() -> None:
     dispatcher = Dispatcher()
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("listener", queue)
     subscription = dispatcher.subscribe(Greeting, "listener")
     dispatcher.unsubscribe(subscription)
@@ -485,7 +485,7 @@ def test_subscription_can_be_removed() -> None:
 
 
 def test_worker_processes_messages_and_drains_on_stop() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     processed: list[str] = []
     finished = Event()
 
@@ -508,7 +508,7 @@ def test_worker_processes_messages_and_drains_on_stop() -> None:
 
 
 def test_worker_implements_lifecycle_contract() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
 
     class Worker(MessageWorker[Greeting]):
         def handle(self, message: Greeting) -> None:
@@ -666,7 +666,7 @@ def test_lifecycle_registry_rejects_cycles_and_duplicate_names() -> None:
 
 
 def test_worker_can_discard_pending_messages() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     processed: list[str] = []
     started = Event()
     release = Event()
@@ -691,7 +691,7 @@ def test_worker_can_discard_pending_messages() -> None:
 
 
 def test_reject_and_drain_reports_shutdown_rejection() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     events: list[Observation] = []
 
     class Collector:
@@ -719,7 +719,7 @@ def test_reject_and_drain_reports_shutdown_rejection() -> None:
 
 
 def test_discarded_request_reports_failure_to_waiting_requester() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     started = Event()
     release = Event()
     channel: ReplyChannel[object] = ReplyChannel()
@@ -745,7 +745,7 @@ def test_discarded_request_reports_failure_to_waiting_requester() -> None:
 
 
 def test_observer_failure_does_not_stop_worker() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     processed: list[str] = []
     finished = Event()
     diagnostics: list[str] = []
@@ -779,7 +779,7 @@ def test_observer_failure_does_not_stop_worker() -> None:
 
 
 def test_worker_rejects_message_outside_declared_type() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
 
     class OtherMessage(Message):
         pass
@@ -811,7 +811,7 @@ def test_dispatcher_reports_observer_failure_to_external_sink() -> None:
         observer=FailingObserver(),
         diagnostic_sink=diagnostics.append,
     )
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
 
     dispatcher.send("worker", Greeting("hello"))
@@ -821,7 +821,7 @@ def test_dispatcher_reports_observer_failure_to_external_sink() -> None:
 
 
 def test_worker_observes_start_success_and_failure() -> None:
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     events: list[Observation] = []
     finished = Event()
     correlation_id = uuid4()
@@ -883,7 +883,7 @@ def test_blocking_put_does_not_prevent_queue_close() -> None:
 
 def test_request_reply_returns_handler_result() -> None:
     dispatcher = Dispatcher()
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
 
     class Worker(MessageWorker[Greeting]):
@@ -900,7 +900,7 @@ def test_request_reply_returns_handler_result() -> None:
 
 def test_request_reply_propagates_correlation_id() -> None:
     dispatcher = Dispatcher()
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
 
     with pytest.raises(RequestTimeoutError):
@@ -915,7 +915,7 @@ def test_request_reply_propagates_correlation_id() -> None:
 
 def test_request_reply_reports_handler_failure() -> None:
     dispatcher = Dispatcher()
-    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    queue: MessageQueue[Envelope[Message, object]] = MessageQueue()
     dispatcher.register("worker", queue)
 
     class Worker(MessageWorker[Greeting]):
