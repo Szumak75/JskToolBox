@@ -29,6 +29,8 @@ from jsktoolbox.queuetool import (
     RequestTimeoutError,
     ReplyChannel,
     Handler,
+    LifecycleProtocol,
+    LifecycleState,
 )
 
 
@@ -230,6 +232,26 @@ def test_worker_processes_messages_and_drains_on_stop() -> None:
 
     assert processed == ["one", "two"]
     assert not worker.is_alive()
+
+
+def test_worker_implements_lifecycle_contract() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            return None
+
+    worker = Worker(queue)
+
+    assert isinstance(worker, LifecycleProtocol)
+    assert worker.state is LifecycleState.CREATED
+
+    worker.start()
+    assert worker.state is LifecycleState.RUNNING
+    worker.request_stop()
+    assert worker.state is LifecycleState.STOPPING
+    worker.join(1)
+    assert worker.state is LifecycleState.STOPPED
 
 
 def test_worker_can_discard_pending_messages() -> None:

@@ -175,3 +175,11 @@ while not token.cancelled:
 These primitives do not start threads, close queues, or impose application
 shutdown policy. Consumers compose them with their own lifecycle and resource
 management.
+
+## Lifecycle Contract
+
+`LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`
+and `state` contract for lifecycle-managed components. `LifecycleState`
+provides stable values such as `CREATED`, `RUNNING`, `STOPPING` and `STOPPED`.
+`MessageWorker` implements this contract without requiring consumers to
+inherit another lifecycle base class.

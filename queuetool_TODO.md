@@ -26,6 +26,8 @@ The following universal library work has been completed:
 - [x] `CancellationToken` with idempotent cancellation, reason retention and
   timed waiting.
 - [x] `Deadline` with monotonic-clock expiration and bounded wait calculation.
+- [x] Generic lifecycle state and start/stop/join protocol implemented for
+  QueueTool workers.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -280,7 +282,7 @@ not introduce EDMC, Disco2, database, GUI or other consuming-project concepts
 into the library. Disco2 must compose these facilities locally to build its own
 lifecycle and application architecture.
 
-### [ ] Provide a generic lifecycle contract
+### [x] Provide a generic lifecycle contract
 
 Define a small protocol or base abstraction for components that can be started,
 stopped and joined. The contract should describe state inspection, idempotent

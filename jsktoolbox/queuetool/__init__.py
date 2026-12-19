@@ -20,7 +20,7 @@ from .errors import (
     RequestTimeoutError,
     WorkerStateError,
 )
-from .lifecycle import ShutdownPolicy
+from .lifecycle import LifecycleProtocol, LifecycleState, ShutdownPolicy
 from .messages import Message
 from .observers import Observation, ObservationKind, Observer
 from .protocols import DiagnosticSink, Handler, MessageQueueProtocol
@@ -38,6 +38,8 @@ __all__ = [
     "Envelope",
     "HandlerError",
     "Handler",
+    "LifecycleProtocol",
+    "LifecycleState",
     "Message",
     "MessageQueue",
     "MessageRejectedError",

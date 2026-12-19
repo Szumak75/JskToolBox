@@ -16,7 +16,7 @@ from ..basetool import ThBaseObject
 from ..raisetool import Raise
 from .envelopes import Envelope
 from .errors import MessageRejectedError, QueueClosedError, WorkerStateError
-from .lifecycle import ShutdownPolicy
+from .lifecycle import LifecycleState, ShutdownPolicy
 from .observers import Observation, ObservationKind, Observer
 from .protocols import DiagnosticSink, MessageQueueProtocol
 
@@ -212,6 +212,22 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
                 currentframe(),
             )
         return stop_requested
+
+    # #[PUBLIC PROPERTIES]######################################################
+    @property
+    def state(self) -> LifecycleState:
+        """Return the worker's lifecycle state.
+
+        ### Returns:
+        LifecycleState - State derived from the underlying thread lifecycle.
+        """
+        if self.ident is None:
+            return LifecycleState.CREATED
+        if self.is_alive():
+            if self._stop_requested.is_set():
+                return LifecycleState.STOPPING
+            return LifecycleState.RUNNING
+        return LifecycleState.STOPPED
 
     # #[PUBLIC METHODS]#########################################################
     def handle(self, message: M) -> object:
