@@ -11,6 +11,7 @@ import pytest
 from jsktoolbox.queuetool import (
     BroadcastDeliveryError,
     CancellationToken,
+    CloseableResourceProtocol,
     Deadline,
     Dispatcher,
     Envelope,
@@ -89,6 +90,28 @@ def test_queue_close_releases_blocked_consumer() -> None:
     assert released.wait(1)
     consumer.join(1)
     assert not consumer.is_alive()
+
+
+def test_queue_implements_closeable_resource_protocol() -> None:
+    queue: MessageQueue[int] = MessageQueue()
+
+    assert isinstance(queue, CloseableResourceProtocol)
+    assert not queue.wait_closed(timeout=0)
+
+    queue.put(1)
+    queue.close()
+    assert not queue.wait_closed(timeout=0)
+
+    assert queue.get() == 1
+    queue.task_done()
+    assert queue.wait_closed(timeout=0)
+
+
+def test_queue_wait_closed_rejects_negative_timeout() -> None:
+    queue: MessageQueue[int] = MessageQueue()
+
+    with pytest.raises(ValueError):
+        queue.wait_closed(timeout=-1)
 
 
 def test_queue_rejects_unregistered_instance_attributes() -> None:

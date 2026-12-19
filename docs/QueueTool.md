@@ -188,3 +188,10 @@ inherit another lifecycle base class.
 them in declaration order, requests shutdown in reverse order, optionally
 rolls back components after a startup failure, and aggregates lifecycle
 failures in `LifecycleError`.
+
+## Closeable Resources
+
+`CloseableResourceProtocol` standardizes resources that reject new work after
+closure while completing work already accepted. `MessageQueue.wait_closed()`
+returns `True` only after `close()` has been called and every accepted item
+has received `task_done()`.

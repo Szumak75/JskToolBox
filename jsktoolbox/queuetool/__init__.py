@@ -29,7 +29,12 @@ from .lifecycle import (
 )
 from .messages import Message
 from .observers import Observation, ObservationKind, Observer
-from .protocols import DiagnosticSink, Handler, MessageQueueProtocol
+from .protocols import (
+    CloseableResourceProtocol,
+    DiagnosticSink,
+    Handler,
+    MessageQueueProtocol,
+)
 from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
 from .workers import MessageWorker
@@ -38,6 +43,7 @@ __all__ = [
     "Dispatcher",
     "BroadcastDeliveryError",
     "CancellationToken",
+    "CloseableResourceProtocol",
     "Deadline",
     "DiagnosticSink",
     "EndpointNotFoundError",

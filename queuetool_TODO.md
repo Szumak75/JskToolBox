@@ -30,6 +30,8 @@ The following universal library work has been completed:
   QueueTool workers.
 - [x] Lifecycle coordinator with ordered startup, reverse shutdown, startup
   rollback, shared join deadlines and aggregated failures.
+- [x] Generic closeable-resource protocol with explicit close-and-drain
+  completion implemented by `MessageQueue`.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -344,7 +346,7 @@ restarting the full timeout and should expose remaining time safely.
 This is useful for request-reply, worker shutdown, queue operations and nested
 service calls without being tied to QueueTool.
 
-### [ ] Provide a generic closeable resource protocol
+### [x] Provide a generic closeable resource protocol
 
 Define a common protocol for resources that reject new work after closing and
 may need a final drain or join operation. The protocol should distinguish:

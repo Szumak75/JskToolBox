@@ -8,7 +8,7 @@ Purpose: Wrap the standard-library queue with explicit close semantics.
 
 from queue import Empty, Full, Queue
 from inspect import currentframe
-from threading import Lock
+from threading import Event, Lock
 from time import monotonic, sleep
 from typing import Generic, Optional, TypeVar
 
@@ -35,6 +35,7 @@ class MessageQueue(BData, Generic[T]):
 
         # #[CONSTANTS]##########################################################
         CLOSED: str = "__closed__"
+        CLOSED_COMPLETE: str = "__closed_complete__"
         LOCK: str = "__lock__"
         QUEUE: str = "__queue__"
 
@@ -63,12 +64,39 @@ class MessageQueue(BData, Generic[T]):
             set_default_type=bool,
         )
         self._set_data(
+            key=self.__Keys.CLOSED_COMPLETE,
+            value=Event(),
+            set_default_type=Event,
+        )
+        self._set_data(
             key=self.__Keys.LOCK,
             value=Lock(),
             set_default_type=None,
         )
 
     # #[PROTECTED PROPERTIES]###################################################
+    @property
+    def _closed_complete(self) -> Event:
+        """Return the event set after a closed queue is fully drained.
+
+        ### Returns:
+        Event - Queue closure completion event.
+
+        ### Raises:
+        * ValueError: If the event was not initialized.
+        """
+        closed_complete: Optional[Event] = self._get_data(
+            key=self.__Keys.CLOSED_COMPLETE
+        )
+        if closed_complete is None:
+            raise Raise.error(
+                "Queue completion event is not initialized",
+                ValueError,
+                self._c_name,
+                currentframe(),
+            )
+        return closed_complete
+
     @property
     def _queue(self) -> Queue[T]:
         """Return the standard-library queue used for item storage.
@@ -129,6 +157,31 @@ class MessageQueue(BData, Generic[T]):
         """
         with self._state_lock:
             self._set_data(key=self.__Keys.CLOSED, value=True)
+            if self._queue.unfinished_tasks == 0:
+                self._closed_complete.set()
+
+    def wait_closed(self, timeout: float | None = None) -> bool:
+        """Wait until the queue is closed and all accepted items are done.
+
+        ### Arguments:
+        * timeout: float | None - Maximum wait in seconds.
+
+        ### Returns:
+        bool - ``True`` when the queue is closed and drained.
+
+        ### Raises:
+        * ValueError: If timeout is negative.
+        """
+        if timeout is not None and timeout < 0:
+            raise Raise.error(
+                "timeout must not be negative",
+                ValueError,
+                self._c_name,
+                currentframe(),
+            )
+        if not self.closed:
+            return False
+        return self._closed_complete.wait(timeout)
 
     def get(self, timeout: float | None = None) -> T:
         """Remove and return the next FIFO item.
@@ -246,6 +299,8 @@ class MessageQueue(BData, Generic[T]):
         * ValueError: If called more times than successful ``get`` calls.
         """
         self._queue.task_done()
+        if self.closed and self._queue.unfinished_tasks == 0:
+            self._closed_complete.set()
 
 
 ThreadMessageQueue = MessageQueue
