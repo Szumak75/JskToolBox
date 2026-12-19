@@ -28,6 +28,8 @@ The following universal library work has been completed:
 - [x] `Deadline` with monotonic-clock expiration and bounded wait calculation.
 - [x] Generic lifecycle state and start/stop/join protocol implemented for
   QueueTool workers.
+- [x] Lifecycle coordinator with ordered startup, reverse shutdown, startup
+  rollback, shared join deadlines and aggregated failures.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -301,7 +303,7 @@ Potentially useful states include:
 The abstraction must remain usable for threads, queue consumers, timers and
 other resources.
 
-### [ ] Provide a lifecycle coordinator
+### [x] Provide a lifecycle coordinator
 
 Add a generic `LifecycleCoordinator` or `ComponentGroup` that can compose
 independent lifecycle-aware components. It should support:

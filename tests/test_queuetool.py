@@ -29,6 +29,8 @@ from jsktoolbox.queuetool import (
     RequestTimeoutError,
     ReplyChannel,
     Handler,
+    LifecycleCoordinator,
+    LifecycleError,
     LifecycleProtocol,
     LifecycleState,
 )
@@ -252,6 +254,80 @@ def test_worker_implements_lifecycle_contract() -> None:
     assert worker.state is LifecycleState.STOPPING
     worker.join(1)
     assert worker.state is LifecycleState.STOPPED
+
+
+def test_lifecycle_coordinator_starts_and_stops_in_deterministic_order() -> None:
+    calls: list[str] = []
+
+    class Component:
+        def __init__(self, name: str) -> None:
+            self.name = name
+            self.state = LifecycleState.CREATED
+
+        def start(self) -> None:
+            calls.append(f"start:{self.name}")
+            self.state = LifecycleState.RUNNING
+
+        def request_stop(self) -> None:
+            calls.append(f"stop:{self.name}")
+            self.state = LifecycleState.STOPPED
+
+        def join(self, timeout: float | None = None) -> None:
+            calls.append(f"join:{self.name}")
+
+    first = Component("first")
+    second = Component("second")
+    coordinator = LifecycleCoordinator([first, second])
+
+    assert coordinator.state is LifecycleState.CREATED
+    coordinator.start()
+    assert coordinator.state is LifecycleState.RUNNING
+    coordinator.request_stop()
+    coordinator.join(timeout=1)
+
+    assert calls == [
+        "start:first",
+        "start:second",
+        "stop:second",
+        "stop:first",
+        "join:first",
+        "join:second",
+    ]
+    assert coordinator.state is LifecycleState.STOPPED
+
+
+def test_lifecycle_coordinator_rolls_back_started_components() -> None:
+    calls: list[str] = []
+
+    class Component:
+        def __init__(self, name: str, fail: bool = False) -> None:
+            self.name = name
+            self.fail = fail
+            self.state = LifecycleState.CREATED
+
+        def start(self) -> None:
+            calls.append(f"start:{self.name}")
+            if self.fail:
+                raise RuntimeError(self.name)
+            self.state = LifecycleState.RUNNING
+
+        def request_stop(self) -> None:
+            calls.append(f"stop:{self.name}")
+            self.state = LifecycleState.STOPPED
+
+        def join(self, timeout: float | None = None) -> None:
+            calls.append(f"join:{self.name}")
+
+    first = Component("first")
+    failing = Component("failing", fail=True)
+    coordinator = LifecycleCoordinator([first, failing])
+
+    with pytest.raises(LifecycleError) as error:
+        coordinator.start()
+
+    assert len(error.value.failures) == 1
+    assert calls == ["start:first", "start:failing", "stop:first", "join:first"]
+    assert coordinator.state is LifecycleState.FAILED
 
 
 def test_worker_can_discard_pending_messages() -> None:

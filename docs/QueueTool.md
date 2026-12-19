@@ -183,3 +183,8 @@ and `state` contract for lifecycle-managed components. `LifecycleState`
 provides stable values such as `CREATED`, `RUNNING`, `STOPPING` and `STOPPED`.
 `MessageWorker` implements this contract without requiring consumers to
 inherit another lifecycle base class.
+
+`LifecycleCoordinator` composes independent lifecycle components. It starts
+them in declaration order, requests shutdown in reverse order, optionally
+rolls back components after a startup failure, and aggregates lifecycle
+failures in `LifecycleError`.

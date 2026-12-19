@@ -74,6 +74,23 @@ class WorkerStateError(QueueToolError):
     # #[CONSTRUCTOR]############################################################
 
 
+class LifecycleError(QueueToolError):
+    """Report one or more lifecycle component failures."""
+
+    # #[CONSTRUCTOR]############################################################
+    failures: list[tuple[object, BaseException]] = []
+
+    def __init__(self, failures: list[tuple[object, BaseException]]) -> None:
+        """Initialise an aggregated lifecycle failure.
+
+        ### Arguments:
+        * failures: list[tuple[object, BaseException]] - Components and
+          original failures collected during lifecycle coordination.
+        """
+        self.failures = failures
+        super().__init__(f"Lifecycle operation failed for {len(failures)} item(s)")
+
+
 class HandlerError(QueueToolError):
     """Report a handler failure returned to a request-reply caller."""
 

@@ -29,6 +29,7 @@ Allowed types:
 
 - `feat: add reusable QueueTool cancellation tokens and monotonic deadlines`
 - `feat: add a generic QueueTool lifecycle state and component protocol`
+- `feat: add ordered QueueTool lifecycle coordination with rollback and aggregation`
 - `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
 - `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 - `feat: add typed QueueTool delivery and worker lifecycle observations`
