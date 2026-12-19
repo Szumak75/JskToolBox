@@ -5,11 +5,34 @@ EDMC-Disco2 communication architecture.
 
 **Review date:** 2026-12-19
 
-**Status:** The current QueueTool functionality is a strong foundation, but it
-is not yet a drop-in replacement for the Disco2 communication layer. A staged
+**Status:** QueueTool core hardening is complete and the reusable
+`CancellationToken`/`Deadline` primitives are now implemented. QueueTool is
+not yet a drop-in replacement for the Disco2 communication layer. A staged
 migration with adapters is possible without reducing functionality. Direct
 replacement should wait until the blocking items below are resolved or
 explicitly handled by the consuming project.
+
+## Current implementation status
+
+The following universal library work has been completed:
+
+- [x] Typed request results and public request-reply generics.
+- [x] Request timeout cancellation and late-reply rejection.
+- [x] Runtime worker message-type enforcement.
+- [x] Queue close wake-up behavior for blocked consumers and producers.
+- [x] Handler exception boundary excluding process-control exceptions.
+- [x] Broadcast attempt-all behavior with aggregated delivery failures.
+- [x] External diagnostic sink integration without an internal logging backend.
+- [x] `CancellationToken` with idempotent cancellation, reason retention and
+  timed waiting.
+- [x] `Deadline` with monotonic-clock expiration and bounded wait calculation.
+
+The following items remain consuming-project responsibilities and are not
+implemented in JskToolBox:
+
+- [ ] Disco2 compatibility adapter and migration checklist.
+- [ ] Tkinter handoff, domain message mapping and application lifecycle.
+- [ ] Verification that Pony ORM entities do not cross queue boundaries.
 
 ## Assessment
 
@@ -123,13 +146,13 @@ all-subscriber delivery when only partial delivery occurred.
 
 ## Priority 1 — Required for a robust replacement
 
-### [ ] Separate public typed request results from implementation `Any`
+### [x] Separate public typed request results from implementation `Any`
 
 Change the request API to use a type parameter or a typed reply protocol, for
 example `ReplyChannel[R]` and `request(...)->R`. Runtime behavior should remain
 valid even though Python cannot enforce the type parameter by itself.
 
-### [ ] Add request cancellation or late-reply policy
+### [x] Add request cancellation or late-reply policy
 
 Define behavior after `ReplyChannel.wait()` times out:
 
@@ -153,14 +176,14 @@ Implement the intended difference between:
 If two policies are intentionally equivalent, remove the redundant enum value
 and document the reason.
 
-### [ ] Preserve queue wake-up guarantees
+### [x] Preserve queue wake-up guarantees
 
 Review `MessageQueue.close()` together with blocked `get()` and `put()` calls.
 The close operation should have deterministic wake-up behavior rather than
 relying on polling intervals wherever possible. Verify this with concurrent
 tests in the JskToolBox test suite.
 
-### [ ] Define handler exception boundaries
+### [x] Define handler exception boundaries
 
 Review the use of `except BaseException` in `MessageWorker.run()`. Ordinary
 handler failures should be captured and returned to requesters, but process
@@ -177,7 +200,7 @@ failure.
 
 ## Priority 2 — Quality and API cleanup
 
-### [ ] Remove the duplicated public export
+### [x] Remove the duplicated public export
 
 `DiagnosticSink` appears twice in `queuetool.__all__`. Remove the duplicate.
 
@@ -292,7 +315,7 @@ independent lifecycle-aware components. It should support:
 This would allow applications to build their own local lifecycle without
 putting application-specific orchestration into JskToolBox.
 
-### [ ] Provide cancellation and stop tokens
+### [x] Provide cancellation and stop tokens
 
 Add a reusable cancellation primitive based on an event-like signal. It should
 support:
@@ -308,7 +331,7 @@ Workers, polling loops, retry operations and application services should be
 able to use the same abstraction instead of each defining a private stop
 event convention.
 
-### [ ] Provide deadline and timeout utilities
+### [x] Provide deadline and timeout utilities
 
 Add a small monotonic-clock based deadline abstraction for operations that
 cross multiple waits. It should prevent each layer from independently

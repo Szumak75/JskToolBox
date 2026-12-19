@@ -150,3 +150,28 @@ behavioral parity has been verified.
 
 QueueTool does not define application payloads, GUI events, database messages,
 serialization, persistence, retries, or network transports.
+
+## Cancellation and Deadlines
+
+`CancellationToken` provides a thread-safe, idempotent stop signal for workers,
+polling loops and nested operations. `Deadline` uses the monotonic clock and
+calculates the remaining duration without restarting a caller's original
+timeout at each layer:
+
+```python
+from jsktoolbox.queuetool import CancellationToken, Deadline
+
+token = CancellationToken()
+deadline = Deadline(5.0)
+
+while not token.cancelled:
+    wait_timeout = deadline.timeout(0.5)
+    if wait_timeout == 0:
+        break
+    if token.wait(wait_timeout):
+        break
+```
+
+These primitives do not start threads, close queues, or impose application
+shutdown policy. Consumers compose them with their own lifecycle and resource
+management.

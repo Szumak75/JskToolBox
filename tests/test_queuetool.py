@@ -10,6 +10,8 @@ import pytest
 
 from jsktoolbox.queuetool import (
     BroadcastDeliveryError,
+    CancellationToken,
+    Deadline,
     Dispatcher,
     Envelope,
     Message,
@@ -488,3 +490,52 @@ def test_reply_channel_times_out_explicitly() -> None:
         channel.wait(timeout=0.01)
 
     assert monotonic() - started < 1
+
+
+def test_cancellation_token_is_idempotent_and_waitable() -> None:
+    token = CancellationToken()
+
+    assert not token.cancelled
+    assert not token.wait(timeout=0)
+
+    token.cancel("shutdown")
+    token.cancel("second reason")
+
+    assert token.cancelled
+    assert token.reason == "shutdown"
+    assert token.wait(timeout=0)
+
+
+def test_cancellation_token_rejects_negative_timeout() -> None:
+    token = CancellationToken()
+
+    with pytest.raises(ValueError):
+        token.wait(timeout=-1)
+
+
+def test_deadline_reports_remaining_time_and_constrains_waits() -> None:
+    deadline = Deadline(0.05)
+
+    assert not deadline.expired
+    assert deadline.remaining is not None
+    assert deadline.timeout(maximum=1) <= 0.05
+
+    assert deadline.timeout(maximum=0) == 0
+
+
+def test_deadline_supports_unbounded_and_expired_operations() -> None:
+    unlimited = Deadline()
+    expired = Deadline(0)
+
+    assert unlimited.remaining is None
+    assert unlimited.timeout(maximum=2) == 2
+    assert unlimited.timeout() is None
+    assert expired.expired
+    assert expired.remaining == 0
+
+
+def test_deadline_rejects_negative_values() -> None:
+    with pytest.raises(ValueError):
+        Deadline(-1)
+    with pytest.raises(ValueError):
+        Deadline().timeout(maximum=-1)
