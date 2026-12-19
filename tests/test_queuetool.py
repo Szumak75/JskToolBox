@@ -443,8 +443,10 @@ def test_dispatcher_wraps_message_validation_failures() -> None:
     queue: MessageQueue[Envelope[Message]] = MessageQueue()
     dispatcher.register("worker", queue)
 
-    with pytest.raises(MessageRejectedError):
+    with pytest.raises(MessageRejectedError) as error:
         dispatcher.send("worker", InvalidMessage())
+    assert isinstance(error.value.original_error, ValueError)
+    assert isinstance(error.value.__cause__, ValueError)
 
 
 def test_dispatcher_observes_publication_and_rejection() -> None:
@@ -922,8 +924,10 @@ def test_request_reply_reports_handler_failure() -> None:
 
     worker = Worker(queue)
     worker.start()
-    with pytest.raises(HandlerError):
+    with pytest.raises(HandlerError) as error:
         dispatcher.request("worker", Greeting("failure"), timeout=1)
+    assert isinstance(error.value.original_error, ValueError)
+    assert isinstance(error.value.__cause__, ValueError)
     worker.request_stop()
     worker.join(1)
 

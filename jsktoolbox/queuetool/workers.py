@@ -294,6 +294,8 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
                 envelope = self._queue.get(timeout=0.05)
             except QueueClosedError:
                 return
+            except Empty:
+                continue
             try:
                 self._validate_message_type(envelope.message)
                 self._observe(

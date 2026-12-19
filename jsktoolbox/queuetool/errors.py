@@ -13,6 +13,7 @@ class QueueToolError(NoDynamicAttributes, Exception):
     """Base class for all QueueTool transport and lifecycle failures."""
 
     # #[CONSTRUCTOR]############################################################
+    original_error: BaseException | None = None
 
 
 class QueueClosedError(QueueToolError):

@@ -191,12 +191,14 @@ class ReplyChannel(BData, Generic[R]):
                 currentframe(),
             ) from error
         if not success:
-            raise Raise.error(
+            failure = Raise.error(
                 "Request handler failed",
                 HandlerError,
                 self._c_name,
                 currentframe(),
-            ) from result
+            )
+            failure.original_error = result
+            raise failure from result
         if isinstance(result, BaseException):
             raise Raise.error(
                 "Request handler returned an invalid reply",

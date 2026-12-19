@@ -39,6 +39,7 @@ Allowed types:
 - `feat: add backend-independent diagnostics and metrics hooks`
 - `feat: add development-only deterministic concurrency test helpers`
 - `fix: distinguish REJECT_AND_DRAIN shutdown through observable rejection events`
+- `fix: preserve original validation and handler errors on QueueTool wrappers`
 - `feat: add widget-scoped mouse-wheel bindings to vertical scrolled Tk and ttk frames, including dynamically added descendants`
 - `feat: add typed in-process QueueTool messaging, routing, worker lifecycle, and request-reply primitives`
 - `feat: add typed QueueTool delivery and worker lifecycle observations`

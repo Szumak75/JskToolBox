@@ -210,7 +210,7 @@ control exceptions such as `KeyboardInterrupt` and `SystemExit` should not be
 silently converted into ordinary message failures unless this is an explicit
 JskToolBox policy.
 
-### [ ] Preserve original error types where useful
+### [x] Preserve original error types where useful
 
 Review when `QueueFullError`, `QueueClosedError`, `MessageRejectedError` and
 `HandlerError` are wrapped or propagated. Callers should be able to distinguish

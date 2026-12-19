@@ -406,12 +406,14 @@ class Dispatcher(BData):
                     envelope.correlation_id,
                 )
             )
-            raise Raise.error(
+            rejection = Raise.error(
                 "Message was rejected",
                 MessageRejectedError,
                 self._c_name,
                 currentframe(),
-            ) from error
+            )
+            rejection.original_error = error
+            raise rejection from error
         self._observe(
             Observation(
                 ObservationKind.PUBLISHED,
@@ -433,12 +435,14 @@ class Dispatcher(BData):
             message.validate()
         except Exception as error:
             self._observe(Observation(ObservationKind.REJECTED, message, error))
-            raise Raise.error(
+            rejection = Raise.error(
                 "Message was rejected",
                 MessageRejectedError,
                 self._c_name,
                 currentframe(),
-            ) from error
+            )
+            rejection.original_error = error
+            raise rejection from error
 
 
 # #[EOF]########################################################################

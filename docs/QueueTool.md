@@ -228,6 +228,10 @@ event. `REJECT_AND_DRAIN` additionally emits a `REJECTED` observation with
 draining accepted work. `DISCARD` removes pending messages and fails their
 reply channels.
 
+Wrapped `MessageRejectedError` and `HandlerError` instances expose the
+original exception through `original_error` and preserve it in `__cause__`.
+`QueueClosedError` and `QueueFullError` remain direct transport failures.
+
 `LifecycleCoordinator` composes independent lifecycle components. It starts
 them in declaration order, requests shutdown in reverse order, optionally
 rolls back components after a startup failure, and aggregates lifecycle
