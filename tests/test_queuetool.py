@@ -249,6 +249,7 @@ def test_observer_failure_does_not_stop_worker() -> None:
     queue: MessageQueue[Envelope[Message]] = MessageQueue()
     processed: list[str] = []
     finished = Event()
+    diagnostics: list[str] = []
 
     class FailingObserver:
         def on_event(self, event: object) -> None:
@@ -260,7 +261,11 @@ def test_observer_failure_does_not_stop_worker() -> None:
             if len(processed) == 2:
                 finished.set()
 
-    worker = Worker(queue, observer=FailingObserver())
+    worker = Worker(
+        queue,
+        observer=FailingObserver(),
+        diagnostic_sink=diagnostics.append,
+    )
     worker.start()
     queue.put(Envelope(Greeting("one")))
     queue.put(Envelope(Greeting("two")))
@@ -269,7 +274,29 @@ def test_observer_failure_does_not_stop_worker() -> None:
     worker.join(1)
 
     assert processed == ["one", "two"]
+    assert len(diagnostics) == 4
+    assert all("observer callback failed" in item for item in diagnostics)
     assert not worker.is_alive()
+
+
+def test_dispatcher_reports_observer_failure_to_external_sink() -> None:
+    diagnostics: list[str] = []
+
+    class FailingObserver:
+        def on_event(self, event: Observation) -> None:
+            raise RuntimeError("observer failure")
+
+    dispatcher = Dispatcher(
+        observer=FailingObserver(),
+        diagnostic_sink=diagnostics.append,
+    )
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    dispatcher.register("worker", queue)
+
+    dispatcher.send("worker", Greeting("hello"))
+
+    assert len(diagnostics) == 1
+    assert "dispatcher observer failed" in diagnostics[0]
 
 
 def test_worker_observes_start_success_and_failure() -> None:

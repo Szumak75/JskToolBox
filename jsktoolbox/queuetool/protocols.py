@@ -12,6 +12,24 @@ T = TypeVar("T")
 
 
 @runtime_checkable
+class DiagnosticSink(Protocol):
+    """Define an optional external channel for QueueTool diagnostics.
+
+    The consuming application may adapt a logging client, such as
+    ``LoggerClient.message_error``, to this callable contract. QueueTool does
+    not own the sink or its lifecycle.
+    """
+
+    # #[PUBLIC METHODS]#########################################################
+    def __call__(self, message: str) -> None:
+        """Publish one diagnostic message to an external sink.
+
+        ### Arguments:
+        * message: str - Diagnostic message supplied by QueueTool.
+        """
+
+
+@runtime_checkable
 class MessageQueueProtocol(Protocol[T]):
     """Define the structural queue contract used by QueueTool.
 

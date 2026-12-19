@@ -21,13 +21,15 @@ from .errors import (
 from .lifecycle import ShutdownPolicy
 from .messages import Message
 from .observers import Observation, ObservationKind, Observer
-from .protocols import Handler, MessageQueueProtocol
+from .protocols import DiagnosticSink, Handler, MessageQueueProtocol
 from .queues import MessageQueue, ThreadMessageQueue
 from .request_reply import ReplyChannel
 from .workers import MessageWorker
 
 __all__ = [
     "Dispatcher",
+    "DiagnosticSink",
+    "DiagnosticSink",
     "EndpointNotFoundError",
     "Envelope",
     "HandlerError",

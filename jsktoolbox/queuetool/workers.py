@@ -8,7 +8,6 @@ Purpose: Consume envelopes with explicit stop and handler-error behavior.
 
 from queue import Empty
 from inspect import currentframe
-from logging import getLogger
 from threading import Event, Thread
 from typing import Generic, Optional, TypeVar
 
@@ -19,10 +18,9 @@ from .envelopes import Envelope
 from .errors import QueueClosedError, WorkerStateError
 from .lifecycle import ShutdownPolicy
 from .observers import Observation, ObservationKind, Observer
-from .protocols import MessageQueueProtocol
+from .protocols import DiagnosticSink, MessageQueueProtocol
 
 M = TypeVar("M")
-_LOGGER = getLogger(__name__)
 
 
 class MessageWorker(ThBaseObject, Thread, Generic[M]):
@@ -39,6 +37,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         """Immutable keys for worker state."""
 
         # #[CONSTANTS]##########################################################
+        DIAGNOSTIC_SINK: str = "__diagnostic_sink__"
         OBSERVER: str = "__observer__"
         QUEUE: str = "__queue__"
         SHUTDOWN_POLICY: str = "__shutdown_policy__"
@@ -50,6 +49,7 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         queue: MessageQueueProtocol[Envelope[M]],
         shutdown_policy: ShutdownPolicy = ShutdownPolicy.DRAIN,
         observer: Observer | None = None,
+        diagnostic_sink: DiagnosticSink | None = None,
     ) -> None:
         """Initialise a worker.
 
@@ -57,11 +57,22 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         * queue: MessageQueueProtocol[Envelope[M]] - Queue consumed by the worker.
         * shutdown_policy: ShutdownPolicy - Pending-message stop behavior.
         * observer: Observer | None - Optional processing observer.
+        * diagnostic_sink: DiagnosticSink | None - Optional external
+          diagnostic callback.
         """
         Thread.__init__(self)
         if not isinstance(queue, MessageQueueProtocol):
             raise Raise.error(
                 "Worker queue does not implement MessageQueueProtocol",
+                TypeError,
+                self._c_name,
+                currentframe(),
+            )
+        if diagnostic_sink is not None and not isinstance(
+            diagnostic_sink, DiagnosticSink
+        ):
+            raise Raise.error(
+                "Worker diagnostic sink does not implement DiagnosticSink",
                 TypeError,
                 self._c_name,
                 currentframe(),
@@ -82,6 +93,11 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
             set_default_type=Optional[Observer],
         )
         self._set_data(
+            key=self.__Keys.DIAGNOSTIC_SINK,
+            value=diagnostic_sink,
+            set_default_type=Optional[DiagnosticSink],
+        )
+        self._set_data(
             key=self.__Keys.STOP_REQUESTED,
             value=Event(),
             set_default_type=Event,
@@ -96,6 +112,15 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         Observer | None - Observer receiving worker lifecycle events.
         """
         return self._get_data(key=self.__Keys.OBSERVER)
+
+    @property
+    def _diagnostic_sink(self) -> Optional[DiagnosticSink]:
+        """Return the optional external diagnostic callback.
+
+        ### Returns:
+        Optional[DiagnosticSink] - Callback receiving observer failures.
+        """
+        return self._get_data(key=self.__Keys.DIAGNOSTIC_SINK)
 
     @property
     def _queue(self) -> MessageQueueProtocol[Envelope[M]]:
@@ -276,8 +301,8 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
     def _observe(self, event: Observation) -> None:
         """Send an event to the optional observer.
 
-        Observer callback failures are logged and isolated from message
-        processing.
+        Observer callback failures are reported to the optional external
+        diagnostic sink and isolated from message processing.
 
         ### Arguments:
         * event: Observation - Processing event to report.
@@ -285,8 +310,14 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         if self._observer is not None:
             try:
                 self._observer.on_event(event)
-            except Exception:
-                _LOGGER.exception("QueueTool observer callback failed")
+            except Exception as error:
+                if self._diagnostic_sink is not None:
+                    try:
+                        self._diagnostic_sink(
+                            f"QueueTool observer callback failed: {error}"
+                        )
+                    except Exception:
+                        pass
 
 
 # #[EOF]########################################################################

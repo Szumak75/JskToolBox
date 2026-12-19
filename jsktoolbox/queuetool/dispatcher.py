@@ -8,7 +8,6 @@ Purpose: Route validated messages to direct endpoints and subscriptions.
 
 from dataclasses import dataclass, field
 from inspect import currentframe
-from logging import getLogger
 from threading import Lock
 from typing import Any, Dict, List, Optional, Type
 from uuid import UUID, uuid4
@@ -24,11 +23,10 @@ from .errors import (
 )
 from .messages import Message
 from .observers import Observation, ObservationKind, Observer
-from .protocols import MessageQueueProtocol
+from .protocols import DiagnosticSink, MessageQueueProtocol
 from .request_reply import ReplyChannel
 
 EnvelopeQueue = MessageQueueProtocol[Envelope[Message]]
-_LOGGER = getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,18 +64,34 @@ class Dispatcher(BData):
         """Immutable keys for dispatcher state."""
 
         # #[CONSTANTS]##########################################################
+        DIAGNOSTIC_SINK: str = "__diagnostic_sink__"
         ENDPOINTS: str = "__endpoints__"
         LOCK: str = "__lock__"
         OBSERVER: str = "__observer__"
         SUBSCRIPTIONS: str = "__subscriptions__"
 
     # #[CONSTRUCTOR]############################################################
-    def __init__(self, observer: Observer | None = None) -> None:
+    def __init__(
+        self,
+        observer: Observer | None = None,
+        diagnostic_sink: DiagnosticSink | None = None,
+    ) -> None:
         """Initialise an empty dispatcher.
 
         ### Arguments:
         * observer: Observer | None - Optional delivery observer.
+        * diagnostic_sink: DiagnosticSink | None - Optional external
+          diagnostic callback.
         """
+        if diagnostic_sink is not None and not isinstance(
+            diagnostic_sink, DiagnosticSink
+        ):
+            raise Raise.error(
+                "Dispatcher diagnostic sink does not implement DiagnosticSink",
+                TypeError,
+                self._c_name,
+                currentframe(),
+            )
         self._set_data(
             key=self.__Keys.ENDPOINTS,
             value={},
@@ -97,6 +111,11 @@ class Dispatcher(BData):
             key=self.__Keys.OBSERVER,
             value=observer,
             set_default_type=Optional[Observer],
+        )
+        self._set_data(
+            key=self.__Keys.DIAGNOSTIC_SINK,
+            value=diagnostic_sink,
+            set_default_type=Optional[DiagnosticSink],
         )
 
     # #[PROTECTED PROPERTIES]###################################################
@@ -121,6 +140,15 @@ class Dispatcher(BData):
                 currentframe(),
             )
         return endpoints
+
+    @property
+    def _diagnostic_sink(self) -> Optional[DiagnosticSink]:
+        """Return the optional external diagnostic callback.
+
+        ### Returns:
+        Optional[DiagnosticSink] - Callback receiving observer failures.
+        """
+        return self._get_data(key=self.__Keys.DIAGNOSTIC_SINK)
 
     @property
     def _observer(self) -> Optional[Observer]:
@@ -299,8 +327,9 @@ class Dispatcher(BData):
     def _observe(self, event: Observation) -> None:
         """Send a delivery event to the optional observer.
 
-        Observer failures are logged and isolated so diagnostics cannot alter
-        message delivery or stop a dispatcher caller.
+        Observer failures are reported to the optional external diagnostic
+        sink and isolated so diagnostics cannot alter message delivery or stop
+        a dispatcher caller.
 
         ### Arguments:
         * event: Observation - Delivery event to report.
@@ -308,8 +337,14 @@ class Dispatcher(BData):
         if self._observer is not None:
             try:
                 self._observer.on_event(event)
-            except Exception:
-                _LOGGER.exception("QueueTool dispatcher observer failed")
+            except Exception as error:
+                if self._diagnostic_sink is not None:
+                    try:
+                        self._diagnostic_sink(
+                            f"QueueTool dispatcher observer failed: {error}"
+                        )
+                    except Exception:
+                        pass
 
     def _queue_for(self, endpoint: str) -> EnvelopeQueue:
         """Resolve an endpoint name to its queue.

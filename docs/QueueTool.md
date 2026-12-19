@@ -94,8 +94,24 @@ correlation identifier, available through the request `Envelope` and its
 `ReplyChannel`.
 
 Workers report `STARTED`, `PROCESSED`, and `FAILED` events through the same
-observer protocol. Observer callback failures are logged and do not terminate
-message processing.
+observer protocol. Observer callback failures do not terminate message
+processing. Applications may provide an external diagnostic callback; QueueTool
+does not create or configure a logging system.
+
+```python
+from jsktoolbox.logstool import LoggerClient
+
+logger_client = LoggerClient(logger_queue, name='QueueTool')
+dispatcher = Dispatcher(diagnostic_sink=logger_client.message_error)
+worker = GreetingWorker(
+    queue,
+    diagnostic_sink=logger_client.message_error,
+)
+```
+
+The application owns the shared logger queue, `LoggerEngine`, and
+`ThLoggerProcessor` lifecycle. QueueTool only invokes the supplied callback and
+does not select the output destination.
 
 ## Extension Protocols
 
