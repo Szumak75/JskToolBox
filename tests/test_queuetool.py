@@ -15,6 +15,7 @@ from jsktoolbox.queuetool import (
     Deadline,
     Dispatcher,
     Envelope,
+    EventEmitter,
     Message,
     MessageQueue,
     MessageQueueProtocol,
@@ -273,6 +274,53 @@ def test_result_failure_exposes_error_and_rejects_value_access() -> None:
     assert result.unwrap_error() == "not found"
     with pytest.raises(ValueError):
         result.unwrap()
+
+
+def test_event_emitter_preserves_order_and_supports_unsubscribe() -> None:
+    emitter: EventEmitter[str] = EventEmitter()
+    events: list[str] = []
+    first = emitter.subscribe(events.append)
+    emitter.subscribe(lambda event: events.append(event.upper()))
+
+    assert emitter.emit("hello") == ()
+    assert events == ["hello", "HELLO"]
+    assert emitter.unsubscribe(first)
+    assert not emitter.unsubscribe(first)
+    emitter.emit("world")
+    assert events == ["hello", "HELLO", "WORLD"]
+
+
+def test_event_emitter_isolates_callback_failures_and_supports_weak_methods() -> None:
+    diagnostics: list[BaseException] = []
+    events: list[str] = []
+
+    class Collector:
+        def on_event(self, event: str) -> None:
+            events.append(event)
+
+    collector = Collector()
+    emitter: EventEmitter[str] = EventEmitter(diagnostics.append)
+    emitter.subscribe(lambda event: (_ for _ in ()).throw(ValueError(event)))
+    emitter.subscribe(collector.on_event, weak=True)
+
+    failures = emitter.emit("event")
+
+    assert len(failures) == 1
+    assert isinstance(failures[0], ValueError)
+    assert len(diagnostics) == 1
+    assert events == ["event"]
+
+
+def test_event_emitter_close_is_idempotent_and_rejects_new_events() -> None:
+    emitter: EventEmitter[str] = EventEmitter()
+    emitter.close()
+    emitter.close()
+
+    assert emitter.closed
+    with pytest.raises(RuntimeError):
+        emitter.emit("ignored")
+    with pytest.raises(RuntimeError):
+        emitter.subscribe(lambda event: None)
 
 
 def test_queue_rejects_unregistered_instance_attributes() -> None:

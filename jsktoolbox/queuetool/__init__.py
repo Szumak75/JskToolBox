@@ -29,7 +29,7 @@ from .lifecycle import (
     ShutdownPolicy,
 )
 from .messages import Message
-from .observers import Observation, ObservationKind, Observer
+from .observers import EventEmitter, Observation, ObservationKind, Observer
 from .protocols import (
     CloseableResourceProtocol,
     DiagnosticSink,
@@ -56,6 +56,7 @@ __all__ = [
     "Deadline",
     "DiagnosticSink",
     "EndpointNotFoundError",
+    "EventEmitter",
     "Envelope",
     "HandlerError",
     "Handler",

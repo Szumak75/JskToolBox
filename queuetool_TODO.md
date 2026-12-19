@@ -40,6 +40,8 @@ The following universal library work has been completed:
   backoff, jitter, deadlines and exhaustion callback.
 - [x] Generic `Result`, `Success` and `Failure` values independent of QueueTool
   transport.
+- [x] Typed event emitter with ordered callbacks, removal, weak subscriptions,
+  failure isolation and explicit shutdown.
 
 The following items remain consuming-project responsibilities and are not
 implemented in JskToolBox:
@@ -416,7 +418,7 @@ must return either a value or a controlled failure without using a universal
 dictionary. These types should remain independent of QueueTool and should not
 replace ordinary exceptions where exceptions are more appropriate.
 
-### [ ] Provide a thread-safe observer/event utility
+### [x] Provide a thread-safe observer/event utility
 
 Review whether the existing JskToolBox event or observer facilities can expose
 a reusable, typed event sink with:

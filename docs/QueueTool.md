@@ -200,6 +200,13 @@ prefer controlled failures over universal dictionaries. `unwrap()` and
 `unwrap_error()` make invalid access explicit and raise `ValueError`; ordinary
 exceptions remain appropriate when exceptional control flow is intended.
 
+## Event Emitter
+
+`EventEmitter[T]` provides ordered, thread-safe callback subscriptions with
+token-based removal, optional weak subscriptions, callback failure isolation
+and explicit `close()` semantics. It is independent of QueueTool message
+routing and can be reused by unrelated components.
+
 ## Lifecycle Contract
 
 `LifecycleProtocol` defines the common `start()`, `request_stop()`, `join()`
