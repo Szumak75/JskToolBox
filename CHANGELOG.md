@@ -34,6 +34,12 @@ Allowed types:
 
 - `test: cover mouse-wheel binding propagation and scroll-event handling for vertical scrolled frames`
 - `test: cover QueueTool message validation, FIFO queues, routing, worker lifecycle, and request timeouts`
+- `test: cover QueueTool shutdown, observer isolation, and blocking queue closure`
+
+### Fixes
+
+- `fix: complete discarded QueueTool requests and unblock pending queue producers during shutdown`
+- `fix: isolate QueueTool observer callback failures from worker processing`
 
 ## [1.2.13]
 

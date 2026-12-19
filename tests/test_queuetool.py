@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from queue import Empty
-from threading import Event
+from threading import Event, Thread
 from time import monotonic
 
 import pytest
@@ -180,6 +180,84 @@ def test_worker_can_discard_pending_messages() -> None:
 
     assert processed == ["one"]
     assert not worker.is_alive()
+
+
+def test_discarded_request_reports_failure_to_waiting_requester() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    started = Event()
+    release = Event()
+    channel: ReplyChannel[object] = ReplyChannel()
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            started.set()
+            release.wait(1)
+
+    worker = Worker(queue, shutdown_policy=ShutdownPolicy.DISCARD)
+    queue.put(Envelope(Greeting("active")))
+    queue.put(Envelope(Greeting("discarded"), reply_to=channel))
+    worker.start()
+    assert started.wait(1)
+
+    worker.request_stop()
+    release.set()
+    with pytest.raises(HandlerError):
+        channel.wait(timeout=1)
+    worker.join(1)
+
+    assert not worker.is_alive()
+
+
+def test_observer_failure_does_not_stop_worker() -> None:
+    queue: MessageQueue[Envelope[Message]] = MessageQueue()
+    processed: list[str] = []
+    finished = Event()
+
+    class FailingObserver:
+        def on_event(self, event: object) -> None:
+            raise RuntimeError("observer failure")
+
+    class Worker(MessageWorker[Greeting]):
+        def handle(self, message: Greeting) -> None:
+            processed.append(message.text)
+            if len(processed) == 2:
+                finished.set()
+
+    worker = Worker(queue, observer=FailingObserver())
+    worker.start()
+    queue.put(Envelope(Greeting("one")))
+    queue.put(Envelope(Greeting("two")))
+    assert finished.wait(1)
+    worker.request_stop()
+    worker.join(1)
+
+    assert processed == ["one", "two"]
+    assert not worker.is_alive()
+
+
+def test_blocking_put_does_not_prevent_queue_close() -> None:
+    queue: MessageQueue[int] = MessageQueue(maxsize=1)
+    errors: list[BaseException] = []
+    started = Event()
+
+    queue.put(1)
+
+    def put_blocked_item() -> None:
+        started.set()
+        try:
+            queue.put(2)
+        except BaseException as error:
+            errors.append(error)
+
+    producer = Thread(target=put_blocked_item)
+    producer.start()
+    assert started.wait(1)
+    queue.close()
+    producer.join(1)
+
+    assert not producer.is_alive()
+    assert len(errors) == 1
+    assert isinstance(errors[0], QueueClosedError)
 
 
 def test_request_reply_returns_handler_result() -> None:

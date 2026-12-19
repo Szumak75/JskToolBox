@@ -9,6 +9,7 @@ Purpose: Wrap the standard-library queue with explicit close semantics.
 from queue import Empty, Full, Queue
 from inspect import currentframe
 from threading import Lock
+from time import monotonic, sleep
 from typing import Generic, Optional, TypeVar
 
 from ..attribtool import ReadOnlyClass
@@ -137,23 +138,48 @@ class MessageQueue(BData, Generic[T]):
         * QueueClosedError: When the queue is closed.
         * QueueFullError: When the queue reaches its capacity.
         """
-        with self._state_lock:
-            if self._get_data(key=self.__Keys.CLOSED):
-                raise Raise.error(
-                    "Queue is closed",
-                    QueueClosedError,
-                    self._c_name,
-                    currentframe(),
-                )
-            try:
-                self._queue.put(item, timeout=timeout)
-            except Full as error:
+        if timeout is not None and timeout < 0:
+            raise Raise.error(
+                "timeout must not be negative",
+                ValueError,
+                self._c_name,
+                currentframe(),
+            )
+        deadline: Optional[float] = None if timeout is None else monotonic() + timeout
+        while True:
+            with self._state_lock:
+                if self._get_data(key=self.__Keys.CLOSED):
+                    raise Raise.error(
+                        "Queue is closed",
+                        QueueClosedError,
+                        self._c_name,
+                        currentframe(),
+                    )
+                try:
+                    self._queue.put_nowait(item)
+                    return
+                except Full as error:
+                    full_error = error
+
+            if timeout == 0:
                 raise Raise.error(
                     "Queue is full",
                     QueueFullError,
                     self._c_name,
                     currentframe(),
-                ) from error
+                ) from full_error
+            if deadline is not None:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise Raise.error(
+                        "Queue is full",
+                        QueueFullError,
+                        self._c_name,
+                        currentframe(),
+                    ) from full_error
+                sleep(min(remaining, 0.05))
+            else:
+                sleep(0.05)
 
     def task_done(self) -> None:
         """Mark one retrieved item as processed."""

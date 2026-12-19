@@ -8,6 +8,7 @@ Purpose: Consume envelopes with explicit stop and handler-error behavior.
 
 from queue import Empty
 from inspect import currentframe
+from logging import getLogger
 from threading import Event, Thread
 from typing import Generic, Optional, TypeVar
 
@@ -21,6 +22,7 @@ from .observers import Observation, Observer
 from .queues import MessageQueue
 
 M = TypeVar("M")
+_LOGGER = getLogger(__name__)
 
 
 class MessageWorker(ThBaseObject, Thread, Generic[M]):
@@ -150,9 +152,9 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
                 currentframe(),
             )
         self._stop_requested.set()
+        self._queue.close()
         if self._shutdown_policy is ShutdownPolicy.DISCARD:
             self._discard_pending()
-        self._queue.close()
 
     def run(self) -> None:
         """Consume messages until the queue is closed and drained."""
@@ -178,12 +180,21 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         """Remove accepted but not yet processed messages."""
         while True:
             try:
-                self._queue.get(timeout=0)
+                envelope = self._queue.get(timeout=0)
             except QueueClosedError:
                 return
             except Empty:
                 return
             else:
+                if envelope.reply_to is not None:
+                    envelope.reply_to.fail(
+                        Raise.error(
+                            "Request was discarded during worker shutdown",
+                            WorkerStateError,
+                            self._c_name,
+                            currentframe(),
+                        )
+                    )
                 self._queue.task_done()
 
     def _observe(self, event: Observation) -> None:
@@ -193,7 +204,10 @@ class MessageWorker(ThBaseObject, Thread, Generic[M]):
         * event: Observation - Processing event to report.
         """
         if self._observer is not None:
-            self._observer.on_event(event)
+            try:
+                self._observer.on_event(event)
+            except Exception:
+                _LOGGER.exception("QueueTool observer callback failed")
 
 
 # #[EOF]########################################################################
