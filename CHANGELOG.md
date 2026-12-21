@@ -66,6 +66,12 @@ Allowed types:
 
 ### Fixes
 
+- `fix: constrain MessageWorker message types and allow message-less observations`
+- `fix: preserve typed handler failures in ReplyChannel while retaining original causes`
+- `fix: preserve callback types when storing strong and weak event subscriptions`
+- `fix: declare LifecycleProtocol members abstract to satisfy return typing without default implementations`
+- `fix: align dispatcher request-reply envelopes with object transport typing while preserving rejection causes`
+- `fix: make QueueTool structural protocol stubs type-safe and declare handler input contravariance`
 - `fix: validate QueueTool integration boundaries with direct, shared, and request-reply scenarios`
 - `fix: route QueueTool observer diagnostics through an externally supplied sink`
 - `fix: harden QueueTool shutdown, type validation, broadcast delivery, and late replies`

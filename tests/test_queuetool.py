@@ -1,6 +1,7 @@
 """Tests for QueueTool's first implementation slice."""
 
 from dataclasses import dataclass
+from inspect import isabstract
 from queue import Empty
 from threading import Event, Thread
 from time import monotonic
@@ -12,6 +13,7 @@ from jsktoolbox.queuetool import (
     BroadcastDeliveryError,
     CancellationToken,
     CloseableResourceProtocol,
+    DiagnosticSink,
     Deadline,
     DiagnosticEvent,
     DiagnosticReporter,
@@ -378,6 +380,30 @@ def test_queue_and_handler_follow_public_protocols() -> None:
     assert isinstance(handler, Handler)
 
 
+def test_protocols_remain_abstract_when_explicitly_inherited() -> None:
+    class IncompleteQueue(MessageQueueProtocol[int]):
+        pass
+
+    class IncompleteResource(CloseableResourceProtocol):
+        pass
+
+    class IncompleteSink(DiagnosticSink):
+        pass
+
+    class IncompleteHandler(Handler[int]):
+        pass
+
+    assert all(
+        isabstract(protocol)
+        for protocol in (
+            IncompleteQueue,
+            IncompleteResource,
+            IncompleteSink,
+            IncompleteHandler,
+        )
+    )
+
+
 def test_bounded_queue_reports_full_state() -> None:
     queue: MessageQueue[int] = MessageQueue(maxsize=1)
     queue.put(1)
@@ -440,9 +466,14 @@ def test_observation_supports_a_typed_message_payload() -> None:
         ObservationKind.PUBLISHED,
         Greeting("typed"),
     )
+    message_less_event: Observation[Greeting] = Observation(
+        ObservationKind.REJECTED,
+        None,
+    )
 
     assert isinstance(event.message, Greeting)
     assert event.message.text == "typed"
+    assert message_less_event.message is None
 
 
 def test_dispatcher_rejects_duplicate_endpoint_registration() -> None:
